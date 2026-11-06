@@ -1,0 +1,23 @@
+{
+  "firestore": { "rules": "firestore.rules" },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "volleyballstatistics-526bc",
+          "appId": "1:138477403794:android:f4e1c9cdb06b45ed60f04b",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "volleyballstatistics-526bc",
+          "configurations": {
+            "android": "1:138477403794:android:f4e1c9cdb06b45ed60f04b",
+            "web": "1:138477403794:web:714dd4cafcb3ed4960f04b"
+          }
+        }
+      }
+    }
+  }
+}

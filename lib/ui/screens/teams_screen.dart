@@ -1,0 +1,248 @@
+import 'package:flutter/material.dart';
+
+import '../../data/app_store.dart';
+import '../../l10n/strings.dart';
+import '../../models/team.dart';
+import '../store_scope.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/stats_widgets.dart';
+
+class TeamsScreen extends StatelessWidget {
+  const TeamsScreen({super.key});
+
+  Future<void> _create(BuildContext context) async {
+    final store = StoreScope.read(context);
+    if (!store.canAddTeam) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(S.teamLimit(AppStore.freeTeams))));
+      return;
+    }
+    final result = await showTeamDialog(context, store.club);
+    if (result == null || !context.mounted) return;
+    final team = store.addTeam(name: result.name, categoryId: result.categoryId);
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => TeamDetailScreen(teamId: team.id)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final club = StoreScope.of(context).club;
+    return Scaffold(
+      appBar: AppBar(title: Text(S.navTeams)),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _create(context),
+        icon: const Icon(Icons.group_add),
+        label: Text(S.newTeam),
+      ),
+      body: club.teams.isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(S.noTeams, textAlign: TextAlign.center),
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.only(bottom: 96),
+              children: [
+                for (final t in club.teams)
+                  ListTile(
+                    leading: const CircleAvatar(child: Icon(Icons.groups)),
+                    title: Text(t.name),
+                    subtitle: Text(
+                      '${club.categoryById(t.categoryId)?.name ?? S.openCategory} · '
+                      '${S.teamPlayersCount(club.rosterOf(t).length)}',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => TeamDetailScreen(teamId: t.id)),
+                    ),
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+Future<({String name, String? categoryId})?> showTeamDialog(
+  BuildContext context,
+  Club club, {
+  Team? team,
+}) {
+  return showDialog<({String name, String? categoryId})>(
+    context: context,
+    builder: (_) => _TeamDialog(club: club, team: team),
+  );
+}
+
+class _TeamDialog extends StatefulWidget {
+  const _TeamDialog({required this.club, this.team});
+
+  final Club club;
+  final Team? team;
+
+  @override
+  State<_TeamDialog> createState() => _TeamDialogState();
+}
+
+class _TeamDialogState extends State<_TeamDialog> {
+  final _form = GlobalKey<FormState>();
+  late final _name = TextEditingController(text: widget.team?.name);
+  late String? _category = widget.team?.categoryId;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (!_form.currentState!.validate()) return;
+    Navigator.pop(context, (name: _name.text.trim(), categoryId: _category));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.team == null ? S.newTeam : S.editTeam),
+      content: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: _name,
+              autofocus: true,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(labelText: S.teamName),
+              validator: (v) => v == null || v.trim().isEmpty ? S.nameRequired : null,
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String?>(
+              initialValue: _category,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: S.category),
+              items: [
+                for (final c in widget.club.sortedCategories)
+                  DropdownMenuItem(
+                    value: c.id,
+                    child: Text('${c.name} (${S.yearsRange(c.ageLabel)})'),
+                  ),
+                DropdownMenuItem(value: null, child: Text(S.openCategory)),
+              ],
+              onChanged: (v) => setState(() => _category = v),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(S.cancel)),
+        FilledButton(onPressed: _save, child: Text(S.save)),
+      ],
+    );
+  }
+}
+
+/// Edit a team and pick its players from the club's bench.
+class TeamDetailScreen extends StatelessWidget {
+  const TeamDetailScreen({super.key, required this.teamId});
+
+  final String teamId;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final club = store.club;
+    final team = club.teamById(teamId);
+    if (team == null) {
+      return Scaffold(appBar: AppBar(), body: Center(child: Text(S.notFound)));
+    }
+    final text = Theme.of(context).textTheme;
+
+    Future<void> edit() async {
+      final result = await showTeamDialog(context, club, team: team);
+      if (result != null) {
+        store.updateTeam(team, name: result.name, categoryId: result.categoryId);
+      }
+    }
+
+    Future<void> delete() async {
+      if (store.teamHasMatches(team)) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(S.teamHasMatches)));
+        return;
+      }
+      final ok = await confirmAction(
+        context,
+        title: S.deleteTeamQ(team.name),
+        action: S.delete,
+        destructive: true,
+      );
+      if (!ok || !context.mounted) return;
+      Navigator.of(context).pop();
+      store.deleteTeam(team);
+    }
+
+    int order(Player p) => team.playerIds.contains(p.id)
+        ? 0
+        : club.isEligible(p, team)
+            ? 1
+            : 2;
+    final players = club.activePlayers..sort((a, b) => order(a).compareTo(order(b)));
+    final members = club.rosterOf(team).length;
+    final canAdd = store.canAddPlayerTo(team);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(team.name),
+        actions: [
+          IconButton(tooltip: S.edit, icon: const Icon(Icons.edit), onPressed: edit),
+          IconButton(tooltip: S.delete, icon: const Icon(Icons.delete_outline), onPressed: delete),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            '${S.category}: ${club.categoryById(team.categoryId)?.name ?? S.openCategory}',
+            style: text.titleMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(S.teamPlayersHint, style: text.bodySmall),
+          SectionTitle(store.premium
+              ? '${S.teamPlayers} ($members)'
+              : '${S.teamPlayers} ($members/${AppStore.freePlayersPerTeam})'),
+          if (!canAdd) ...[
+            Text(S.playerLimit(AppStore.freePlayersPerTeam), style: text.bodySmall),
+            const SizedBox(height: 8),
+          ],
+          if (players.isEmpty) Text(S.noPlayers),
+          for (final p in players)
+            () {
+              final member = team.playerIds.contains(p.id);
+              final eligible = club.isEligible(p, team);
+              final category = club.categoryById(p.categoryId)?.name ?? S.noCategory;
+              return CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: member,
+                onChanged: member || (eligible && canAdd)
+                    ? (v) => store.setTeamPlayer(team, p, member: v ?? false)
+                    : null,
+                secondary: CircleAvatar(child: Text('${p.number}')),
+                title: Text(p.name),
+                subtitle: Text(
+                  eligible
+                      ? [category, if (p.birthYear != null) '${p.birthYear}'].join(' · ')
+                      : member
+                          ? S.noLongerEligible
+                          : S.tooOldFor(category),
+                  style: eligible ? null : TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              );
+            }(),
+        ],
+      ),
+    );
+  }
+}

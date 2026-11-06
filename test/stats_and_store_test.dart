@@ -1,0 +1,471 @@
+import 'package:flutter/painting.dart' show Color;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:volleyball_stats/data/app_store.dart';
+import 'package:volleyball_stats/l10n/strings.dart';
+import 'package:volleyball_stats/logic/match_engine.dart';
+import 'package:volleyball_stats/logic/stats.dart';
+import 'package:volleyball_stats/models/enums.dart';
+import 'package:volleyball_stats/models/match.dart';
+import 'package:volleyball_stats/models/match_event.dart';
+import 'package:volleyball_stats/ui/theme.dart';
+
+Future<(AppStore, VolleyMatch)> newMatch({
+  Side firstServer = Side.them,
+  MatchSettings settings = const MatchSettings(),
+  int bench = 0,
+}) async {
+  final store = await AppStore.load();
+  final team = store.addTeam(name: 'Team');
+  final ids = [
+    for (var i = 1; i <= settings.playersOnCourt + bench; i++)
+      store.addPlayer(name: 'P$i', number: i).id,
+  ];
+  for (final p in store.club.players) {
+    store.setTeamPlayer(team, p, member: true);
+  }
+  final m = store.startMatch(
+    team: team,
+    opponent: 'Rivals',
+    settings: settings,
+    lineup: ids.take(settings.playersOnCourt).toList(),
+    firstServer: firstServer,
+  );
+  return (store, m);
+}
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('free version: up to 2 teams and 14 players per team', () async {
+    final store = await AppStore.load();
+    final team = store.addTeam(name: 'A');
+    expect(store.canAddTeam, isTrue);
+    store.addTeam(name: 'B');
+    expect(store.canAddTeam, isFalse);
+    for (var i = 1; i <= 14; i++) {
+      expect(store.canAddPlayerTo(team), isTrue);
+      store.setTeamPlayer(team, store.addPlayer(name: 'P$i', number: i), member: true);
+    }
+    expect(store.canAddPlayerTo(team), isFalse);
+  });
+
+  test('category from birth year; new season re-evaluates everyone', () async {
+    final store = await AppStore.load();
+    final p = store.addPlayer(name: 'Ana', number: 5, birthYear: 2015);
+    store.reassignCategories(year: 2026);
+    expect(p.categoryId, 'alevin');
+    final changed = store.reassignCategories(year: 2027);
+    expect(changed, 1);
+    expect(p.categoryId, 'infantil');
+  });
+
+  test('players can play in their category or older, never younger', () async {
+    final store = await AppStore.load();
+    final alevin = store.addPlayer(name: 'Young', number: 1, birthYear: 2015);
+    final infantil = store.addPlayer(name: 'Old', number: 2, birthYear: 2013);
+    store.reassignCategories(year: 2026);
+    final alevinTeam = store.addTeam(name: 'A', categoryId: 'alevin');
+    final infantilTeam = store.addTeam(name: 'I', categoryId: 'infantil');
+
+    store.setTeamPlayer(alevinTeam, alevin, member: true);
+    store.setTeamPlayer(alevinTeam, infantil, member: true);
+    store.setTeamPlayer(infantilTeam, alevin, member: true);
+    store.setTeamPlayer(infantilTeam, infantil, member: true);
+
+    expect(alevinTeam.playerIds, [alevin.id]);
+    expect(infantilTeam.playerIds, [alevin.id, infantil.id]);
+  });
+
+  test('players that age out stay listed but are not offered for matches', () async {
+    final store = await AppStore.load();
+    final p = store.addPlayer(name: 'Ana', number: 5, birthYear: 2015);
+    store.reassignCategories(year: 2026);
+    final team = store.addTeam(name: 'A', categoryId: 'alevin');
+    store.setTeamPlayer(team, p, member: true);
+    store.reassignCategories(year: 2028);
+    expect(store.club.rosterOf(team), [p]);
+    expect(store.candidatesFor(team), isEmpty);
+  });
+
+  test('attack % = kills / (kills + errors + in-play attempts)', () async {
+    final (store, m) = await newMatch(firstServer: Side.us);
+    final hitter = store.stateOf(m).rotation[3];
+    store.recordAttackAttempt(m, hitter);
+    expect(store.canSubstitute(m), isFalse);
+    store.recordAttackAttempt(m, hitter);
+    store.recordPoint(m, PointType.attackKill, playerIds: [hitter]);
+    store.recordPoint(m, PointType.attackError, playerIds: [hitter]);
+
+    final s = computeStats([m]).player(hitter);
+    expect(s.attacks, 4);
+    expect(s.killPct, 25);
+    expect(computeStats([m]).team.attackErrors, 1);
+    expect(store.stateOf(m).score, const Score(1, 1));
+  });
+
+  test('data from the single-team version is migrated', () async {
+    SharedPreferences.setMockInitialValues({
+      'team': '{"id":"t1","name":"Old team","players":[{"id":"p1","name":"A","number":1}]}',
+      'match_ids': ['m1'],
+      'match_m1': '{"id":"m1","opponent":"X","setsToWin":3,"status":"completed",'
+          '"createdAt":"2026-10-01T10:00:00.000","completedAt":null,"sets":[],"events":[]}',
+    });
+    final store = await AppStore.load();
+    expect(store.club.teams.single.name, 'Old team');
+    expect(store.club.teams.single.playerIds, ['p1']);
+    expect(store.matches.single.teamId, 't1');
+  });
+
+  test('language choice is persisted', () async {
+    final store = await AppStore.load();
+    store.setLanguage(AppLanguage.es);
+    expect(S.navHome, 'Inicio');
+    final reloaded = await AppStore.load();
+    expect(reloaded.language, AppLanguage.es);
+    reloaded.setLanguage(AppLanguage.en);
+    expect(S.navHome, 'Home');
+  });
+
+  test('player points = kills + aces + blocks, block point to every blocker', () async {
+    final (store, m) = await newMatch(firstServer: Side.us);
+    final rot = store.stateOf(m).rotation;
+    final server = rot.first;
+    store.recordPoint(m, PointType.serviceAce, playerIds: [server]);
+    store.recordPoint(m, PointType.serviceAce, playerIds: [server]);
+    store.recordPoint(m, PointType.attackKill, playerIds: [server]);
+    store.recordPoint(m, PointType.blockPoint, playerIds: [server, rot[2]]);
+    store.recordPoint(m, PointType.oppAttackError);
+
+    final report = computeStats([m]);
+    expect(report.player(server).points, 4);
+    expect(report.player(rot[2]).points, 1);
+    expect(report.team.blocks, 1);
+  });
+
+  test('free points given and received; events filtered by player', () async {
+    final (store, m) = await newMatch(firstServer: Side.us);
+    final rot = store.stateOf(m).rotation;
+    final server = rot.first;
+    store.recordPoint(m, PointType.serviceError);
+    store.recordPoint(m, PointType.oppServiceError);
+    store.recordPoint(m, PointType.attackError, playerIds: [rot[3]]);
+    store.recordPoint(m, PointType.oppAttackError);
+    store.recordPoint(m, PointType.oppOtherError);
+    store.recordPoint(m, PointType.otherError, playerIds: [rot[2]]);
+    store.recordPoint(m, PointType.oppAttackKill);
+
+    final t = computeStats([m]).team;
+    expect(t.pointsGiven, 3);
+    expect(t.pointsReceived, 3);
+    expect(t.otherErrors, 1);
+
+    expect(m.events.where((e) => e.involves(server)).length, 1);
+    expect(m.events.where((e) => e.involves(rot[3])).single.pointType, PointType.attackError);
+  });
+
+  test('scoring is locked once the set is decided; undo unlocks it', () async {
+    final (store, m) = await newMatch(
+        firstServer: Side.us, settings: const MatchSettings(pointsPerSet: 5));
+    for (var i = 0; i < 4; i++) {
+      store.recordPoint(m, PointType.unknownWon);
+      store.recordPoint(m, PointType.unknownLost);
+    }
+    // 4–4: needs a two-point lead.
+    store.recordPoint(m, PointType.unknownWon);
+    expect(store.currentSetWinner(m), isNull);
+    store.recordPoint(m, PointType.unknownWon);
+    expect(store.currentSetWinner(m), Side.us);
+    expect(store.canRecordRally(m), isFalse);
+    expect(store.canSubstitute(m), isFalse);
+    expect(() => store.recordPoint(m, PointType.unknownWon), throwsStateError);
+
+    store.undo(m);
+    expect(store.canRecordRally(m), isTrue);
+  });
+
+  test('substitution replaces the player in the same position; undo restores', () async {
+    final (store, m) = await newMatch(firstServer: Side.us, bench: 2);
+    final before = store.stateOf(m).rotation;
+    final sub = store.benchFor(m).first.id;
+
+    store.substitute(m, outId: before.first, inId: sub);
+    final after = store.stateOf(m);
+    expect(after.rotation.first, sub);
+    expect(after.rotation.skip(1), before.skip(1));
+    expect(after.substitutions, 1);
+    expect(m.participantIds(), contains(sub));
+
+    // The substitute now serves from position 1.
+    store.recordPoint(m, PointType.serviceAce, playerIds: [sub]);
+    expect(computeStats([m]).player(sub).aces, 1);
+
+    store.undo(m);
+    store.undo(m);
+    expect(store.stateOf(m).rotation, before);
+  });
+
+  test('substitutions respect the per-set limit and are blocked mid-rally', () async {
+    final (store, m) = await newMatch(
+        settings: const MatchSettings(maxSubsPerSet: 1), bench: 2);
+    final rot = store.stateOf(m).rotation;
+    store.recordReception(m, rot[4], 2);
+    expect(store.canSubstitute(m), isFalse);
+    store.recordPoint(m, PointType.unknownLost);
+
+    store.substitute(m, outId: rot[2], inId: store.benchFor(m).first.id);
+    expect(store.canSubstitute(m), isFalse);
+  });
+
+  test('four-player match rotates through four positions', () async {
+    final (store, m) = await newMatch(settings: const MatchSettings(playersOnCourt: 4));
+    final start = store.stateOf(m).rotation;
+    expect(start, hasLength(4));
+    store.recordPoint(m, PointType.unknownWon);
+    final s = store.stateOf(m);
+    expect(s.rotation, [start[1], start[2], start[3], start[0]]);
+    expect(s.rotationNumber, 2);
+  });
+
+  test('custom points per set and deciding set', () {
+    final m = VolleyMatch(
+      id: 'm',
+      teamId: 't',
+      opponent: 'X',
+      settings: const MatchSettings(setsToWin: 2, pointsPerSet: 21, pointsLastSet: 11),
+      createdAt: DateTime(2026),
+    );
+    expect(m.maxSets, 3);
+    expect(m.pointsToWinForSet(1), 21);
+    expect(m.pointsToWinForSet(3), 11);
+  });
+
+  test('stats can be filtered to a single set', () async {
+    final (store, m) = await newMatch(
+        firstServer: Side.us, settings: const MatchSettings(pointsPerSet: 5));
+    for (var i = 0; i < 5; i++) {
+      store.recordPoint(m, PointType.attackKill);
+    }
+    store.endSet(m);
+    store.startNextSet(m, lineup: m.sets.first.startingLineup, firstServer: Side.them);
+    store.recordPoint(m, PointType.blockPoint);
+
+    expect(computeStats([m], setNumber: 1).team.kills, 5);
+    expect(computeStats([m], setNumber: 1).team.blocks, 0);
+    expect(computeStats([m], setNumber: 2).team.blocks, 1);
+    expect(computeStats([m], setNumber: 1).team.setsWon, 1);
+    expect(computeStats([m]).team.kills, 5);
+  });
+
+  test('matches saved before match settings existed still load', () {
+    final m = VolleyMatch.fromJson({
+      'id': 'old',
+      'opponent': 'X',
+      'setsToWin': 2,
+      'status': 'completed',
+      'createdAt': '2026-10-16T10:00:00.000',
+      'completedAt': null,
+      'sets': <Object>[],
+      'events': <Object>[],
+    });
+    expect(m.settings.setsToWin, 2);
+    expect(m.settings.playersOnCourt, 6);
+    expect(m.pointsToWinForSet(3), 15);
+  });
+
+  test('last used match rules become the default', () async {
+    await newMatch(settings: const MatchSettings(playersOnCourt: 4, pointsPerSet: 15));
+    final reloaded = await AppStore.load();
+    expect(reloaded.defaultSettings.playersOnCourt, 4);
+    expect(reloaded.defaultSettings.pointsPerSet, 15);
+  });
+  test('reception stats: 0,0,3,3,1,2', () {
+    final r = ReceptionStats();
+    for (final rating in [0, 0, 3, 3, 1, 2]) {
+      r.add(rating);
+    }
+    expect(r.total, 6);
+    expect(r.sum, 9);
+    expect(r.positivePct, 50);
+    expect(r.perfectPct, closeTo(33.33, 0.01));
+    expect(r.average, 1.5);
+    expect(r.qualityPct, 50);
+  });
+
+  test('reception stats are null (shown as dash) without receptions', () {
+    final r = ReceptionStats();
+    expect(r.positivePct, isNull);
+    expect(r.perfectPct, isNull);
+    expect(r.average, isNull);
+    expect(r.qualityPct, isNull);
+  });
+
+  test('serve efficiency = (aces − service errors) ÷ serves', () {
+    final s = PlayerStats();
+    expect(s.serveEfficiencyPct, isNull);
+    s
+      ..serves = 30
+      ..aces = 3
+      ..serviceErrors = 1;
+    expect(s.serveEfficiencyPct, closeTo(6.67, 0.01));
+    s.serviceErrors = 5;
+    expect(s.serveEfficiencyPct, closeTo(-6.67, 0.01));
+  });
+
+  test('reception 0 gives the opponent the point and counts as a reception error', () async {
+    final (store, m) = await newMatch();
+    final receiver = store.stateOf(m).rotation[4];
+    store.recordReception(m, receiver, 0);
+
+    expect(store.stateOf(m).score, const Score(0, 1));
+    final report = computeStats([m]);
+    expect(report.team.receptionErrors, 1);
+    expect(report.player(receiver).reception.counts[0], 1);
+  });
+
+  test('reception then rally outcome; serves credited to position 1', () async {
+    final (store, m) = await newMatch();
+    final st = store.stateOf(m);
+    store.recordReception(m, st.rotation[4], 3);
+    expect(store.stateOf(m).canRecordReception, isFalse);
+    store.recordPoint(m, PointType.attackKill, playerIds: [st.rotation[3]]);
+
+    // We side-out: rotated, now serving; the new P1 serves an ace.
+    final after = store.stateOf(m);
+    expect(after.serving, Side.us);
+    expect(after.rotation.first, st.rotation[1]);
+    store.recordPoint(m, PointType.serviceAce, playerIds: [after.rotation.first]);
+
+    final report = computeStats([m]);
+    expect(report.team.kills, 1);
+    expect(report.team.aces, 1);
+    expect(report.team.serves, 1);
+    expect(report.player(after.rotation.first).aces, 1);
+    expect(report.player(after.rotation.first).serves, 1);
+    expect(report.player(st.rotation[4]).reception.perfectPct, 100);
+  });
+
+  test('block point credits every blocker but counts once for the team', () async {
+    final (store, m) = await newMatch(firstServer: Side.us);
+    final rot = store.stateOf(m).rotation;
+    store.recordPoint(m, PointType.blockPoint, playerIds: [rot[1], rot[2]]);
+    final report = computeStats([m]);
+    expect(report.team.blocks, 1);
+    expect(report.player(rot[1]).blocks, 1);
+    expect(report.player(rot[2]).blocks, 1);
+  });
+
+  test('undo restores score, serve, rotation and statistics', () async {
+    final (store, m) = await newMatch();
+    final initial = store.stateOf(m);
+    store.recordPoint(m, PointType.attackKill, playerIds: [initial.rotation[3]]);
+    expect(store.stateOf(m).rotation, isNot(initial.rotation));
+
+    store.undo(m);
+    final s = store.stateOf(m);
+    expect(s.score, const Score(0, 0));
+    expect(s.serving, Side.them);
+    expect(s.rotation, initial.rotation);
+    expect(computeStats([m]).team.kills, 0);
+  });
+
+  test('undo after ending a set reopens it', () async {
+    final (store, m) = await newMatch();
+    store.recordPoint(m, PointType.unknownWon);
+    store.endSet(m);
+    expect(store.canRecord(m), isFalse);
+    store.undo(m);
+    expect(store.canRecord(m), isTrue);
+    expect(store.stateOf(m).score, const Score(1, 0));
+  });
+
+  test('set duration runs from the first point to End set; reopening clears it', () async {
+    final (store, m) = await newMatch();
+    final set = m.currentSet;
+    store.recordReception(m, store.stateOf(m).rotation.first, 2);
+    store.endSet(m);
+    expect(setDuration(m, set), isNull);
+    store.undo(m);
+
+    store.recordPoint(m, PointType.unknownWon);
+    expect(setDuration(m, set), isNull);
+    store.endSet(m);
+    expect(set.endedAt, isNotNull);
+    expect(setDuration(m, set), isNotNull);
+
+    store.undo(m);
+    expect(set.endedAt, isNull);
+    expect(setDuration(m, set), isNull);
+  });
+
+  test('high contrast theme: side and rating colours reach 7:1 against white', () {
+    final colors = buildTheme(AppThemeKind.highContrast).extension<StatColors>()!;
+    double contrast(Color c) => 1.05 / (c.computeLuminance() + 0.05);
+    for (final c in [colors.us, colors.them, colors.neutral, colors.attack, ...colors.ratings]) {
+      expect(contrast(c), greaterThanOrEqualTo(7), reason: c.toString());
+    }
+    expect(buildTheme().extension<StatColors>(), isNull);
+  });
+
+  test('set duration is shown rounded to whole minutes', () {
+    expect(fmtMinutes(const Duration(minutes: 25, seconds: 40)), '26 min');
+    expect(fmtMinutes(const Duration(minutes: 26, seconds: 29)), '26 min');
+    expect(fmtMinutes(const Duration(seconds: 20)), '<1 min');
+    expect(fmtMinutes(null), S.dash);
+  });
+
+  test('set end time survives an app restart', () async {
+    final (store, m) = await newMatch();
+    store.recordPoint(m, PointType.unknownWon);
+    store.endSet(m);
+    await Future<void>.delayed(Duration.zero);
+    final reloaded = (await AppStore.load()).matchById(m.id)!;
+    expect(reloaded.currentSet.endedAt, m.currentSet.endedAt);
+  });
+
+  test('position swap fixes the lineup, survives a restart and can be undone', () async {
+    final (store, m) = await newMatch(firstServer: Side.us);
+    final before = store.stateOf(m).rotation;
+    final (p1, p4) = (before[0], before[3]);
+
+    store.swapPositions(m, p1, p4);
+    final after = store.stateOf(m);
+    expect(after.rotation[0], p4);
+    expect(after.rotation[3], p1);
+    expect(after.substitutions, 0);
+    expect(() => store.swapPositions(m, p1, p1), throwsArgumentError);
+
+    // The new P1 serves from now on.
+    store.recordPoint(m, PointType.serviceAce);
+    expect(computeStats([m]).player(p4).aces, 1);
+    await Future<void>.delayed(Duration.zero);
+    final reloaded = (await AppStore.load()).matchById(m.id)!;
+    expect(store.stateOf(reloaded).rotation, store.stateOf(m).rotation);
+
+    store.undo(m);
+    store.undo(m);
+    expect(store.stateOf(m).rotation, before);
+  });
+
+  test('completed matches cannot be changed', () async {
+    final (store, m) = await newMatch();
+    store.finishMatch(m);
+    expect(store.canUndo(m), isFalse);
+    expect(() => store.recordPoint(m, PointType.unknownWon), throwsStateError);
+  });
+
+  test('match in progress survives an app restart', () async {
+    final (store, m) = await newMatch();
+    store.recordPoint(m, PointType.attackKill);
+    store.recordPoint(m, PointType.attackError);
+    await Future<void>.delayed(Duration.zero);
+
+    final reloaded = await AppStore.load();
+    final again = reloaded.matchById(m.id)!;
+    expect(reloaded.activeMatches.single.id, m.id);
+    expect(reloaded.stateOf(again).score, const Score(1, 1));
+    expect(reloaded.stateOf(again).rotation, store.stateOf(m).rotation);
+    expect(reloaded.club.activePlayers, hasLength(6));
+    expect(reloaded.teamOf(again)?.name, 'Team');
+  });
+}

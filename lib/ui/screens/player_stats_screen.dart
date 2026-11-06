@@ -1,0 +1,137 @@
+import 'package:flutter/material.dart';
+
+import '../../l10n/strings.dart';
+import '../../logic/stats.dart';
+import '../store_scope.dart';
+import '../theme.dart';
+import '../widgets/stats_widgets.dart';
+import 'match_summary_screen.dart';
+
+/// A player's statistics across completed matches.
+class PlayerStatsScreen extends StatelessWidget {
+  const PlayerStatsScreen({super.key, required this.playerId});
+
+  final String playerId;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final player = store.club.playerById(playerId);
+    if (player == null) {
+      return Scaffold(appBar: AppBar(), body: Center(child: Text(S.notFound)));
+    }
+    final text = Theme.of(context).textTheme;
+    final completed = store.matches
+        .where((m) => m.isCompleted && m.participantIds().contains(playerId))
+        .toList();
+    final s = computeStats(completed).player(playerId);
+    final r = s.reception;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('${player.label}${player.archived ? ' ${S.archived}' : ''}'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(S.allCompletedMatches, style: text.labelLarge),
+          const SizedBox(height: 8),
+          StatGrid(
+            [
+              (S.matchesPlayed, '${completed.length}'),
+              (S.pointsScored, '${s.points}'),
+              (S.kills, '${s.kills}'),
+              (S.attacks, '${s.attacks}'),
+              (S.killPct, fmtPct(s.killPct)),
+              (S.blocks, '${s.blocks}'),
+              (S.serves, '${s.serves}'),
+              (S.aces, '${s.aces}'),
+              (S.serviceErrors, '${s.serviceErrors}'),
+              (S.serveEfficiency, fmtPct(s.serveEfficiencyPct)),
+              (S.attackErrors, '${s.attackErrors}'),
+              (S.receptions, '${r.total}'),
+              (S.perfectPct, fmtPct(r.perfectPct)),
+              (S.positivePct, fmtPct(r.positivePct)),
+              (S.avgRating, fmtAvg(r.average)),
+              (S.qualityPct, fmtPct(r.qualityPct)),
+            ],
+            valueColors: {
+              S.serveEfficiency: ?serveEfficiencyColor(context, s.serveEfficiencyPct),
+            },
+          ),
+          SectionTitle(S.receptionBreakdown),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (final rating in const [3, 2, 1, 0])
+                  ListTile(
+                    dense: true,
+                    leading: CircleAvatar(
+                      radius: 14,
+                      backgroundColor: ratingColor(context, rating),
+                      foregroundColor: Colors.white,
+                      child: Text('$rating'),
+                    ),
+                    title: Text(S.ratingTitle(rating)),
+                    trailing: Text('${r.counts[rating]}', style: text.titleMedium),
+                  ),
+              ],
+            ),
+          ),
+          SectionTitle(S.perMatch),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              showCheckboxColumn: false,
+              columnSpacing: 16,
+              headingRowHeight: 40,
+              columns: [
+                DataColumn(label: Text(S.colMatch)),
+                DataColumn(label: Text(S.colPts), numeric: true),
+                DataColumn(label: Text(S.colK), numeric: true),
+                DataColumn(label: Text(S.colAtt), numeric: true),
+                DataColumn(label: Text(S.colKPct), numeric: true),
+                DataColumn(label: Text(S.colB), numeric: true),
+                DataColumn(label: Text(S.colSrv), numeric: true),
+                DataColumn(label: Text(S.colA), numeric: true),
+                DataColumn(label: Text(S.colSE), numeric: true),
+                DataColumn(label: Text(S.colEff), numeric: true),
+                DataColumn(label: Text(S.colRec), numeric: true),
+                DataColumn(label: Text(S.colPos), numeric: true),
+                DataColumn(label: Text(S.colAvg), numeric: true),
+              ],
+              rows: [
+                for (final m in completed)
+                  () {
+                    final ms = computeStats([m]).player(playerId);
+                    return DataRow(
+                      onSelectChanged: (_) => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => MatchSummaryScreen(matchId: m.id)),
+                      ),
+                      cells: [
+                        DataCell(Text('${store.teamName(m)} ${S.vs(m.opponent)} · ${fmtDate(m.createdAt)}')),
+                        DataCell(Text('${ms.points}',
+                            style: const TextStyle(fontWeight: FontWeight.bold))),
+                        DataCell(Text('${ms.kills}')),
+                        DataCell(Text('${ms.attacks}')),
+                        DataCell(Text(fmtPct(ms.killPct))),
+                        DataCell(Text('${ms.blocks}')),
+                        DataCell(Text('${ms.serves}')),
+                        DataCell(Text('${ms.aces}')),
+                        DataCell(Text('${ms.serviceErrors}')),
+                        DataCell(ServeEfficiencyText(ms.serveEfficiencyPct)),
+                        DataCell(Text('${ms.reception.total}')),
+                        DataCell(Text(fmtPct(ms.reception.positivePct))),
+                        DataCell(Text(fmtAvg(ms.reception.average))),
+                      ],
+                    );
+                  }(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

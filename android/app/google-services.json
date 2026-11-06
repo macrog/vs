@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "138477403794",
+    "project_id": "volleyballstatistics-526bc",
+    "storage_bucket": "volleyballstatistics-526bc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:138477403794:android:f4e1c9cdb06b45ed60f04b",
+        "android_client_info": {
+          "package_name": "com.volleystats.volleyball_stats"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "138477403794-2grmk2hqveqcvs44rh0uu83i4dg1c1ev.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.volleystats.volleyball_stats",
+            "certificate_hash": "ceb88405077d47f1fc0e68d69f138c7d7552129f"
+          }
+        },
+        {
+          "client_id": "138477403794-aqsi8s8itogeuhbq453m3nr0ahqaa1ph.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD4L7qTQ_WJNLvUy6AyTRwk6F1eZ9sB7Kc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "138477403794-aqsi8s8itogeuhbq453m3nr0ahqaa1ph.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

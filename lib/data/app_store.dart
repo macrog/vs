@@ -1,0 +1,596 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+import '../l10n/strings.dart';
+import '../logic/match_engine.dart';
+import '../models/enums.dart';
+import '../models/match.dart';
+import '../models/match_event.dart';
+import '../models/team.dart';
+import 'entitlements.dart';
+import 'firestore_backend.dart';
+import 'store_backend.dart';
+
+final _random = Random();
+
+String newId() =>
+    '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}'
+    '${_random.nextInt(1 << 30).toRadixString(36)}';
+
+/// Owns all app data and persists it after every change.
+class AppStore extends ChangeNotifier {
+  AppStore._(this._backend, this.club, this.matches, {this.accountEmail});
+
+  final StoreBackend _backend;
+  final Club club;
+
+  /// Newest first.
+  final List<VolleyMatch> matches;
+
+  /// Google account the data is saved to; null when it only lives on this device.
+  final String? accountEmail;
+
+  MatchSettings _settings = const MatchSettings();
+
+  /// null = follow the device language.
+  AppLanguage? _language;
+
+  int? _categoriesYear;
+
+  AppThemeKind _theme = AppThemeKind.classic;
+
+  AppThemeKind get theme => _theme;
+
+  bool _onlineVoice = false;
+
+  /// Lets voice commands use the phone's online recogniser when it has no offline one.
+  bool get onlineVoice => _onlineVoice;
+
+  Entitlements _entitlements = Entitlements.none();
+
+  /// Bought or granted premium; users can't switch it on in the app.
+  bool get premium => _entitlements.has(PaidFeature.premium);
+
+  static const freeTeams = 2;
+  static const freePlayersPerTeam = 14;
+
+  /// The free version allows [freeTeams] teams; existing ones are kept either way.
+  bool get canAddTeam => premium || club.teams.length < freeTeams;
+
+  /// The free version allows [freePlayersPerTeam] players per team.
+  bool canAddPlayerTo(Team t) => premium || club.rosterOf(t).length < freePlayersPerTeam;
+
+  bool _voiceEnabled = true;
+
+  /// The user's on/off choice; it only counts with premium.
+  bool get voiceEnabled => _voiceEnabled;
+
+  /// Voice commands are part of premium and switched on.
+  bool get voiceOn => premium && _voiceEnabled;
+
+  /// Stops background work; called when another user's store replaces this one.
+  void close() => _entitlements.close();
+
+  /// Rules used to prefill new matches (last used).
+  MatchSettings get defaultSettings => _settings;
+
+  AppLanguage? get languageSetting => _language;
+  AppLanguage get language => _language ?? deviceLanguage();
+
+  /// Year used the last time categories were assigned to all players.
+  int? get categoriesYear => _categoriesYear;
+
+  /// Data kept on this device only.
+  static Future<AppStore> load([StoreBackend? backend]) async {
+    backend ??= await PrefsBackend.open();
+    return _fromData(backend, await backend.load());
+  }
+
+  /// The signed-in user's data. Anything recorded on this phone before signing in
+  /// is copied into the account the first time the server is reachable.
+  static Future<AppStore> openCloud(String uid, {String? email}) async {
+    final backend = FirestoreBackend(uid);
+    final store = _fromData(backend, await backend.load(), accountEmail: email);
+    store._entitlements = Entitlements(uid)..addListener(store.notifyListeners);
+    unawaited(store._entitlements.start());
+    if (backend.fromServer) {
+      final local = await PrefsBackend.open();
+      if (local.hasData) {
+        try {
+          final old = await load(local);
+          store._importFrom(old, withSettings: backend.isNewAccount);
+          final uploaded = await FirestoreBackend.flush() &&
+              await backend.hasOnServer(
+                players: old.club.players.map((p) => p.id),
+                teams: old.club.teams.map((t) => t.id),
+                matches: old.matches.map((m) => m.id),
+              );
+          if (uploaded) await local.clear();
+        } catch (e) {
+          // Kept on the phone; the next start tries again.
+          debugPrint('Could not copy this phone\'s data to the account: $e');
+        }
+      }
+    }
+    S.lang = store.language;
+    return store;
+  }
+
+  static AppStore _fromData(StoreBackend backend, StoreData data, {String? accountEmail}) {
+    final club = data.club != null
+        ? Club.fromJson(data.club!)
+        : data.legacyTeam != null
+            ? Club.fromLegacyTeam(data.legacyTeam!)
+            : Club();
+    final matches = <VolleyMatch>[];
+    for (final json in data.matches) {
+      try {
+        matches.add(VolleyMatch.fromJson(json));
+      } catch (e) {
+        debugPrint('Could not load match ${json['id']}: $e');
+      }
+    }
+    matches.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final s = data.settings;
+    final store = AppStore._(backend, club, matches, accountEmail: accountEmail)
+      .._language =
+          AppLanguage.values.where((l) => l.name == s[SettingKeys.language]).firstOrNull
+      .._theme = AppThemeKind.values.where((t) => t.name == s[SettingKeys.theme]).firstOrNull ??
+          AppThemeKind.classic
+      .._onlineVoice = s[SettingKeys.onlineVoice] as bool? ?? false
+      .._voiceEnabled = s[SettingKeys.voiceEnabled] as bool? ?? true
+      .._categoriesYear = s[SettingKeys.categoriesYear] as int?;
+    if (s[SettingKeys.matchDefaults] case final Map<String, dynamic> json) {
+      store._settings = MatchSettings.fromJson(json);
+    }
+    S.lang = store.language;
+    store._migrate(migratedFromLegacy: data.club == null && data.legacyTeam != null);
+    return store;
+  }
+
+  /// Adds what [local] has and this store lacks. Ids are random, so nothing is overwritten.
+  /// A new account also takes [local]'s settings and age categories.
+  void _importFrom(AppStore local, {required bool withSettings}) {
+    void addMissing<T>(List<T> mine, List<T> theirs, String Function(T) id) {
+      final have = mine.map(id).toSet();
+      mine.addAll(theirs.where((x) => !have.contains(id(x))));
+    }
+
+    if (withSettings) club.categories.clear();
+    addMissing(club.categories, local.club.categories, (c) => c.id);
+    addMissing(club.players, local.club.players, (p) => p.id);
+    addMissing(club.teams, local.club.teams, (t) => t.id);
+    final have = matches.map((m) => m.id).toSet();
+    for (final m in local.matches.where((m) => !have.contains(m.id))) {
+      matches.add(m);
+      _saveMatch(m);
+    }
+    matches.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    _saveClub();
+    if (!withSettings) return;
+    setLanguage(local.languageSetting);
+    setTheme(local.theme);
+    setOnlineVoice(local.onlineVoice);
+    setVoiceEnabled(local.voiceEnabled);
+    _settings = local.defaultSettings;
+    _backend.saveSetting(SettingKeys.matchDefaults, _settings.toJson());
+    _categoriesYear = local.categoriesYear;
+    _backend.saveSetting(SettingKeys.categoriesYear, _categoriesYear);
+  }
+
+  /// Links matches from the single-team version to the migrated team.
+  void _migrate({required bool migratedFromLegacy}) {
+    final fallback = club.teams.firstOrNull;
+    if (fallback == null) return;
+    for (final m in matches.where((m) => club.teamById(m.teamId) == null)) {
+      m.teamId = fallback.id;
+      _saveMatch(m);
+    }
+    if (migratedFromLegacy) _saveClub();
+  }
+
+  void _saveClub() {
+    _backend.saveClub(club.toJson());
+    notifyListeners();
+  }
+
+  void _saveMatch(VolleyMatch m) {
+    _backend.saveMatch(m.id, m.toJson());
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------- Settings
+
+  void setLanguage(AppLanguage? language) {
+    _language = language;
+    S.lang = this.language;
+    _backend.saveSetting(SettingKeys.language, language?.name);
+    notifyListeners();
+  }
+
+  void setTheme(AppThemeKind theme) {
+    _theme = theme;
+    _backend.saveSetting(SettingKeys.theme, theme.name);
+    notifyListeners();
+  }
+
+  void setOnlineVoice(bool allowed) {
+    _onlineVoice = allowed;
+    _backend.saveSetting(SettingKeys.onlineVoice, allowed);
+    notifyListeners();
+  }
+
+  void setVoiceEnabled(bool enabled) {
+    _voiceEnabled = enabled;
+    _backend.saveSetting(SettingKeys.voiceEnabled, enabled);
+    notifyListeners();
+  }
+
+  AgeCategory addCategory({required String name, required int minAge, int? maxAge}) {
+    final c = AgeCategory(id: newId(), name: name, minAge: minAge, maxAge: maxAge);
+    club.categories.add(c);
+    _saveClub();
+    return c;
+  }
+
+  void updateCategory(AgeCategory c, {required String name, required int minAge, int? maxAge}) {
+    c
+      ..name = name
+      ..minAge = minAge
+      ..maxAge = maxAge;
+    _saveClub();
+  }
+
+  /// Players and teams in a deleted category become uncategorised.
+  void deleteCategory(AgeCategory c) {
+    club.categories.remove(c);
+    for (final p in club.players.where((p) => p.categoryId == c.id)) {
+      p.categoryId = null;
+    }
+    for (final t in club.teams.where((t) => t.categoryId == c.id)) {
+      t.categoryId = null;
+    }
+    _saveClub();
+  }
+
+  String? _categoryFor(int? birthYear, int year) =>
+      birthYear == null ? null : club.categoryForAge(year - birthYear)?.id;
+
+  /// New season: recompute every player's category as [year] − birth year.
+  /// Returns how many players changed category.
+  int reassignCategories({int? year}) {
+    final y = year ?? DateTime.now().year;
+    var changed = 0;
+    for (final p in club.players.where((p) => p.birthYear != null)) {
+      final c = _categoryFor(p.birthYear, y);
+      if (c != p.categoryId) {
+        p.categoryId = c;
+        changed++;
+      }
+    }
+    _categoriesYear = y;
+    _backend.saveSetting(SettingKeys.categoriesYear, y);
+    _saveClub();
+    return changed;
+  }
+
+  // ---------------------------------------------------------------- Players
+
+  void _claimPosition(Player owner, int? position) {
+    if (position == null) return;
+    for (final p in club.players) {
+      if (p != owner && p.defaultPosition == position) p.defaultPosition = null;
+    }
+  }
+
+  Player addPlayer({
+    required String name,
+    required int number,
+    int? birthYear,
+    int? defaultPosition,
+  }) {
+    final p = Player(
+      id: newId(),
+      name: name,
+      number: number,
+      defaultPosition: defaultPosition,
+      birthYear: birthYear,
+      categoryId: _categoryFor(birthYear, DateTime.now().year),
+    );
+    _claimPosition(p, defaultPosition);
+    club.players.add(p);
+    _saveClub();
+    return p;
+  }
+
+  void updatePlayer(
+    Player p, {
+    required String name,
+    required int number,
+    int? birthYear,
+    int? defaultPosition,
+  }) {
+    if (birthYear != p.birthYear) {
+      p.categoryId = _categoryFor(birthYear, _categoriesYear ?? DateTime.now().year);
+    }
+    p
+      ..name = name
+      ..number = number
+      ..birthYear = birthYear
+      ..defaultPosition = defaultPosition;
+    _claimPosition(p, defaultPosition);
+    _saveClub();
+  }
+
+  /// Players referenced by matches are archived so history stays intact.
+  void removePlayer(Player p) {
+    final used = matches.any((m) => m.participantIds().contains(p.id));
+    if (used) {
+      p
+        ..archived = true
+        ..defaultPosition = null;
+    } else {
+      club.players.remove(p);
+    }
+    for (final t in club.teams) {
+      t.playerIds.remove(p.id);
+    }
+    _saveClub();
+  }
+
+  // ---------------------------------------------------------------- Teams
+
+  Team addTeam({required String name, String? categoryId}) {
+    final t = Team(id: newId(), name: name, categoryId: categoryId);
+    club.teams.add(t);
+    _saveClub();
+    return t;
+  }
+
+  void updateTeam(Team t, {required String name, String? categoryId}) {
+    t
+      ..name = name
+      ..categoryId = categoryId;
+    _saveClub();
+  }
+
+  bool teamHasMatches(Team t) => matches.any((m) => m.teamId == t.id);
+
+  /// Teams with recorded matches cannot be deleted, so history keeps its team.
+  bool deleteTeam(Team t) {
+    if (teamHasMatches(t)) return false;
+    club.teams.remove(t);
+    _saveClub();
+    return true;
+  }
+
+  void setTeamPlayer(Team t, Player p, {required bool member}) {
+    if (member && !club.isEligible(p, t)) return;
+    t.playerIds.remove(p.id);
+    if (member) t.playerIds.add(p.id);
+    _saveClub();
+  }
+
+  // ---------------------------------------------------------------- Matches
+
+  List<VolleyMatch> get activeMatches => matches.where((m) => !m.isCompleted).toList();
+
+  VolleyMatch? matchById(String id) => matches.where((m) => m.id == id).firstOrNull;
+
+  Team? teamOf(VolleyMatch m) => club.teamById(m.teamId);
+
+  String teamName(VolleyMatch m) => teamOf(m)?.name ?? S.defaultTeamName;
+
+  /// Players who may be picked for this match (eligible team roster).
+  List<Player> candidatesFor(Team t) => club.eligibleRoster(t);
+
+  SetState stateOf(VolleyMatch m) => computeSetState(m.currentSet, m.events);
+
+  VolleyMatch startMatch({
+    required Team team,
+    required String opponent,
+    required MatchSettings settings,
+    required List<String> lineup,
+    required Side firstServer,
+  }) {
+    _checkLineup(team, lineup, settings.playersOnCourt);
+    final m = VolleyMatch(
+      id: newId(),
+      teamId: team.id,
+      opponent: opponent,
+      settings: settings,
+      createdAt: DateTime.now(),
+    );
+    m.sets.add(SetInfo(
+      number: 1,
+      startingLineup: List.unmodifiable(lineup),
+      firstServer: firstServer,
+      pointsToWin: m.pointsToWinForSet(1),
+    ));
+    matches.insert(0, m);
+    _settings = settings;
+    _backend.saveSetting(SettingKeys.matchDefaults, settings.toJson());
+    _saveMatch(m);
+    return m;
+  }
+
+  void _checkLineup(Team? team, List<String> lineup, int size) {
+    final allowed = team == null
+        ? club.activePlayers.map((p) => p.id).toSet()
+        : candidatesFor(team).map((p) => p.id).toSet();
+    if (lineup.length != size ||
+        lineup.toSet().length != size ||
+        !lineup.every(allowed.contains)) {
+      throw ArgumentError('Lineup must contain $size different eligible players');
+    }
+  }
+
+  bool canRecord(VolleyMatch m) => !m.isCompleted && !m.currentSet.completed;
+
+  /// Winner of the current set once its target score and two-point lead are reached.
+  Side? currentSetWinner(VolleyMatch m) =>
+      setWinner(stateOf(m).score, m.currentSet.pointsToWin);
+
+  /// Rallies can only be recorded while the current set is still undecided.
+  bool canRecordRally(VolleyMatch m) => canRecord(m) && currentSetWinner(m) == null;
+
+  bool canSubstitute(VolleyMatch m) {
+    if (!canRecordRally(m)) return false;
+    final st = stateOf(m);
+    final max = m.settings.maxSubsPerSet;
+    return !st.rallyInProgress && (max == 0 || st.substitutions < max);
+  }
+
+  /// Eligible team players not currently on court.
+  List<Player> benchFor(VolleyMatch m) {
+    final onCourt = stateOf(m).rotation.toSet();
+    final team = teamOf(m);
+    final pool = team == null ? club.activePlayers : candidatesFor(team);
+    return pool.where((p) => !onCourt.contains(p.id)).toList();
+  }
+
+  void _addEvent(
+    VolleyMatch m, {
+    required EventKind kind,
+    PointType? type,
+    List<String> playerIds = const [],
+    int? receptionRating,
+  }) {
+    final before = stateOf(m);
+    final winner = type?.winner;
+    final after = winner == null ? before : before.applyPoint(winner);
+    m.events.add(MatchEvent(
+      id: newId(),
+      matchId: m.id,
+      setNumber: m.currentSet.number,
+      kind: kind,
+      pointWinner: winner,
+      pointType: type,
+      playerIds: List.unmodifiable(playerIds),
+      receptionRating: receptionRating,
+      rotation: before.rotation,
+      servingBefore: before.serving,
+      scoreBefore: before.score,
+      scoreAfter: after.score,
+      timestamp: DateTime.now(),
+    ));
+    _saveMatch(m);
+  }
+
+  void recordPoint(VolleyMatch m, PointType type, {List<String> playerIds = const []}) {
+    if (!canRecordRally(m)) throw StateError('Set is closed or already decided');
+    _addEvent(
+      m,
+      kind: EventKind.point,
+      type: type,
+      playerIds: playerIds,
+      receptionRating: type == PointType.receptionError ? 0 : null,
+    );
+  }
+
+  /// Rating 0 is an ace / unplayable reception and gives the opponent the point.
+  void recordReception(VolleyMatch m, String playerId, int rating) {
+    if (!canRecordRally(m) || !stateOf(m).canRecordReception) {
+      throw StateError('Reception not possible now');
+    }
+    if (rating < 0 || rating > 3) throw ArgumentError.value(rating, 'rating');
+    _addEvent(
+      m,
+      kind: EventKind.reception,
+      type: rating == 0 ? PointType.receptionError : null,
+      playerIds: [playerId],
+      receptionRating: rating,
+    );
+  }
+
+  /// An attack that kept the ball in play; can happen several times per rally.
+  void recordAttackAttempt(VolleyMatch m, String playerId) {
+    if (!canRecordRally(m)) throw StateError('Set is closed or already decided');
+    _addEvent(m, kind: EventKind.attack, playerIds: [playerId]);
+  }
+
+  void substitute(VolleyMatch m, {required String outId, required String inId}) {
+    if (!canSubstitute(m)) throw StateError('Substitution not possible now');
+    final onCourt = stateOf(m).rotation;
+    final benchIds = benchFor(m).map((p) => p.id);
+    if (!onCourt.contains(outId) || !benchIds.contains(inId)) {
+      throw ArgumentError('Invalid substitution');
+    }
+    _addEvent(m, kind: EventKind.substitution, playerIds: [outId, inId]);
+  }
+
+  /// Allowed any time the set is open, including mid-rally or once the set is decided.
+  void swapPositions(VolleyMatch m, String a, String b) {
+    if (!canRecord(m)) throw StateError('Set is closed');
+    final onCourt = stateOf(m).rotation;
+    if (a == b || !onCourt.contains(a) || !onCourt.contains(b)) {
+      throw ArgumentError('Both players must be on court');
+    }
+    _addEvent(m, kind: EventKind.positionSwap, playerIds: [a, b]);
+  }
+
+  /// Undo removes the last event, or reopens a set that was just ended.
+  bool canUndo(VolleyMatch m) {
+    if (m.isCompleted) return false;
+    if (m.currentSet.completed) return true;
+    return m.events.isNotEmpty && m.events.last.setNumber == m.currentSet.number;
+  }
+
+  /// Returns the removed event, or null if a set was reopened.
+  MatchEvent? undo(VolleyMatch m) {
+    if (!canUndo(m)) return null;
+    if (m.currentSet.completed) {
+      m.currentSet
+        ..completed = false
+        ..endedAt = null;
+      _saveMatch(m);
+      return null;
+    }
+    final e = m.events.removeLast();
+    _saveMatch(m);
+    return e;
+  }
+
+  void endSet(VolleyMatch m) {
+    if (!canRecord(m)) return;
+    m.currentSet
+      ..completed = true
+      ..endedAt = DateTime.now();
+    _saveMatch(m);
+  }
+
+  bool canStartNextSet(VolleyMatch m) =>
+      !m.isCompleted &&
+      m.currentSet.completed &&
+      matchWinner(m) == null &&
+      m.sets.length < m.maxSets;
+
+  void startNextSet(VolleyMatch m, {required List<String> lineup, required Side firstServer}) {
+    if (!canStartNextSet(m)) return;
+    _checkLineup(teamOf(m), lineup, m.settings.playersOnCourt);
+    final n = m.sets.length + 1;
+    m.sets.add(SetInfo(
+      number: n,
+      startingLineup: List.unmodifiable(lineup),
+      firstServer: firstServer,
+      pointsToWin: m.pointsToWinForSet(n),
+    ));
+    _saveMatch(m);
+  }
+
+  void finishMatch(VolleyMatch m) {
+    if (m.isCompleted) return;
+    m
+      ..status = MatchStatus.completed
+      ..completedAt = DateTime.now();
+    _saveMatch(m);
+  }
+
+  void deleteMatch(VolleyMatch m) {
+    matches.remove(m);
+    _backend.deleteMatch(m.id);
+    notifyListeners();
+  }
+}

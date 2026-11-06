@@ -1,0 +1,191 @@
+# Deploy / Run Guide
+
+Flutter app (`volleyball_stats`), Android package id: `com.volleystats.volleyball_stats`.
+All commands are run from the project root
+
+## 0. One-time setup
+
+```powershell
+flutter doctor          # verify Flutter SDK + Android toolchain are OK
+flutter pub get         # fetch dependencies
+```
+
+If `flutter doctor` complains about Android licenses: `flutter doctor --android-licenses`.
+
+## 1. Quick checks before building
+
+```powershell
+flutter analyze
+flutter test
+```
+
+## 2. Option A - Build an APK, copy it to the phone, install
+
+### Build
+
+```powershell
+flutter build apk --release
+```
+
+Output file:
+
+```
+build\app\outputs\flutter-apk\app-release.apk
+```
+
+Smaller, phone-specific APK (most modern phones are `arm64-v8a`):
+
+```powershell
+flutter build apk --release --split-per-abi
+# -> build\app\outputs\flutter-apk\app-arm64-v8a-release.apk
+```
+
+> Release builds are currently signed with the debug key (see
+> [android/app/build.gradle.kts](android/app/build.gradle.kts)). Fine for
+> personal sideloading; not suitable for Google Play.
+
+### Copy to the phone
+
+Any of these works:
+
+- USB cable: connect phone, pick **File transfer** mode, copy the APK to `Download`.
+- Upload to Google Drive / OneDrive / email it to yourself and download on the phone.
+- With ADB (see section 3): `adb push build\app\outputs\flutter-apk\app-release.apk /sdcard/Download/`
+
+### Install on the phone
+
+1. Open the APK from the phone's **Files / Downloads** app.
+2. When prompted, allow **Install unknown apps** for that app (Files / Chrome / Drive).
+3. Tap **Install**. If Play Protect warns, choose **Install anyway**.
+
+### Updating
+
+Bump `version` in [pubspec.yaml](pubspec.yaml) (e.g. `1.0.0+1` -> `1.0.1+2`), rebuild, install over the old one.
+Data is kept as long as the signing key stays the same. If install fails with
+"App not installed" / signature conflict, uninstall the old version first (this deletes app data).
+
+## 3. Option B - Run directly on the phone (USB debugging)
+
+### Enable developer mode on the phone (one time)
+
+1. **Settings > About phone** -> tap **Build number** 7 times.
+2. **Settings > System > Developer options** -> enable **USB debugging**.
+3. Connect the phone by USB, accept the **Allow USB debugging?** prompt (tick "Always allow").
+
+On Windows you may need the OEM USB driver (Samsung, Xiaomi, etc.) or the
+Google USB Driver (Android Studio > SDK Manager > SDK Tools).
+
+### Check the phone is visible
+
+```powershell
+flutter devices
+# or
+adb devices
+```
+
+### Run
+
+```powershell
+flutter run                 # debug mode, hot reload: press r, hot restart: R, quit: q
+flutter run --release       # fast, real performance, no hot reload
+flutter run -d <device-id>  # if more than one device is connected
+```
+
+The app stays installed on the phone after you disconnect.
+
+### Install a built APK via USB (no copying)
+
+```powershell
+flutter build apk --release
+flutter install             # installs the last built APK on the connected device
+# or
+adb install -r build\app\outputs\flutter-apk\app-release.apk
+```
+
+### Wireless debugging (Android 11+, same Wi-Fi network)
+
+1. **Developer options > Wireless debugging** -> enable -> **Pair device with pairing code**.
+2. On PC:
+   ```powershell
+   adb pair <phone-ip>:<pairing-port>     # enter the 6-digit code
+   adb connect <phone-ip>:<debug-port>    # port shown on the Wireless debugging screen
+   flutter run
+   ```
+
+## 4. Other targets
+
+```powershell
+flutter run -d chrome       # web, in the browser
+flutter run -d windows      # Windows desktop (if enabled)
+flutter build web           # -> build\web
+```
+
+## 5. Regenerating assets (only when branding changes)
+
+Source icon must exist at `assets/branding/icon.png` (square PNG, ideally 1024x1024).
+
+```powershell
+dart run flutter_launcher_icons            # app icon from assets/branding/icon.png
+dart run flutter_native_splash:create      # native splash screen
+```
+
+After regenerating the icon, rebuild the APK and **uninstall the old app** before
+installing the new one - Android launchers cache icons, so installing over the top
+often keeps showing the old one.
+
+## 6. Premium
+
+| Free version              | Premium                    |
+| ------------------------- | -------------------------- |
+| Up to 2 teams             | Unlimited teams            |
+| Up to 14 players per team | Unlimited players per team |
+| No voice commands         | Voice commands (Android)   |
+
+Users who already have more teams or players keep them; they just can't add more.
+Users can't switch Premium on in the app; Settings > Premium only shows what it includes and whether it's active.
+An account has Premium when **any** of these is true:
+
+| Source               | Used for                | How                                                                                                                      |
+| -------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Google Play purchase | Production              | In-app product `premium` (one-time) owned by the phone's Google Play account                                             |
+| Firestore grant      | Testers, gifts, support | Firebase console > Firestore > collection `entitlements` > document id = user's UID > field `premium` (boolean) = `true` |
+| Test build           | Testing Premium         | Build with `--dart-define=FAKE_BILLING=true`: Premium is always on                                                       |
+
+Deploy the Firestore rules once (they let users read, but never write, `entitlements/{uid}`):
+
+```powershell
+firebase deploy --only firestore:rules
+```
+
+The user's UID is in Firebase console > Authentication > Users.
+
+### Test build (Premium always on)
+
+```powershell
+flutter build apk --release --dart-define=FAKE_BILLING=true
+adb install -r build\app\outputs\flutter-apk\app-release.apk
+```
+
+Settings > Premium shows "Active" and "Test build: Premium is always on". A normal build (without the flag)
+shows the free version unless Premium is bought or granted.
+**Never upload a build made with `FAKE_BILLING` to Google Play.**
+
+### Production (Google Play)
+
+1. Create an upload key and sign release builds with it (the project still signs with the debug key, see
+   [android/app/build.gradle.kts](android/app/build.gradle.kts)).
+2. Play Console: create the app with package `com.volleystats.volleyball_stats`, upload an `.aab`
+   (`flutter build appbundle --release`) to the **Internal testing** track.
+3. Play Console > Monetize > In-app products: create `premium`, set a price, activate it.
+4. Play Console > Settings > License testing: add your Google account, so test purchases aren't charged.
+5. The app picks up a `premium` purchase owned by the phone's Play account at start-up. There is no buy
+   button in the app yet; how users buy is still to be decided.
+
+## 7. Troubleshooting
+
+| Problem                               | Fix                                                                                               |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Weird build errors after changes      | `flutter clean; flutter pub get` then rebuild                                                     |
+| Phone not listed in `flutter devices` | Re-plug cable, use a data cable, accept USB debugging prompt, `adb kill-server; adb start-server` |
+| "App not installed"                   | Uninstall the old version (signature/version conflict)                                            |
+| Gradle/JDK errors                     | `flutter doctor -v`; project needs JDK 17                                                         |

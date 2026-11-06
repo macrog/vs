@@ -1,0 +1,125 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:volleyball_stats/data/app_store.dart';
+import 'package:volleyball_stats/l10n/strings.dart';
+import 'package:volleyball_stats/logic/match_engine.dart';
+import 'package:volleyball_stats/logic/stats.dart';
+import 'package:volleyball_stats/models/enums.dart';
+import 'package:volleyball_stats/models/match_event.dart';
+import 'package:volleyball_stats/models/team.dart';
+import 'package:volleyball_stats/ui/widgets/set_analysis.dart';
+import 'package:volleyball_stats/ui/widgets/stats_widgets.dart';
+
+void main() {
+  testWidgets('player column stays visible while the stats scroll sideways', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1080, 2340)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final players = [
+      Player(id: 'a', name: 'Ana', number: 7),
+      Player(id: 'b', name: 'Eva', number: 12),
+    ];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: PlayerStatsTable(players: players, report: StatsReport()),
+        ),
+      ),
+    ));
+
+    await tester.drag(find.byType(SingleChildScrollView).last, const Offset(-2000, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.text('#7').hitTestable(), findsOneWidget);
+    expect(find.text('Eva').hitTestable(), findsOneWidget);
+    expect(find.text(S.colQ).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('tapping a header sorts ascending, tapping again sorts descending', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.load();
+    final team = store.addTeam(name: 'Lions');
+    final ids = [for (var i = 1; i <= 6; i++) store.addPlayer(name: 'P$i', number: i).id];
+    for (final p in store.club.players) {
+      store.setTeamPlayer(team, p, member: true);
+    }
+    final m = store.startMatch(
+      team: team,
+      opponent: 'Rivals',
+      settings: store.defaultSettings,
+      lineup: ids,
+      firstServer: Side.us,
+    );
+    // Points: #3 scores 2, #5 scores 1, the rest 0.
+    store.recordPoint(m, PointType.attackKill, playerIds: [ids[2]]);
+    store.recordPoint(m, PointType.attackKill, playerIds: [ids[2]]);
+    store.recordPoint(m, PointType.attackKill, playerIds: [ids[4]]);
+    final players = store.club.players.toList();
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: PlayerStatsTable(players: players, report: computeStats([m])),
+        ),
+      ),
+    ));
+
+    List<String> order() {
+      final tops = {for (final n in [1, 2, 3, 4, 5, 6]) n: tester.getTopLeft(find.text('#$n')).dy};
+      return (tops.keys.toList()..sort((a, b) => tops[a]!.compareTo(tops[b]!)))
+          .map((n) => '#$n')
+          .toList();
+    }
+
+    await tester.tap(find.text(S.colPts));
+    await tester.pumpAndSettle();
+    expect(order().take(1), ['#1']);
+    expect(order().skip(4), ['#5', '#3']);
+
+    await tester.tap(find.text(S.colPts));
+    await tester.pumpAndSettle();
+    expect(order().take(2), ['#3', '#5']);
+
+    await tester.tap(find.text(S.colPlayer));
+    await tester.pumpAndSettle();
+    expect(order(), ['#1', '#2', '#3', '#4', '#5', '#6']);
+
+    await tester.tap(find.text(S.colPlayer));
+    await tester.pumpAndSettle();
+    expect(order(), ['#6', '#5', '#4', '#3', '#2', '#1']);
+  });
+
+  testWidgets('point history is one line that scrolls under fixed team names', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1080, 2340)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    // 45 alternating points, ending 23-22.
+    var us = 0, them = 0;
+    final points = <SetPoint>[
+      for (var i = 0; i < 45; i++)
+        if (i.isEven)
+          (winner: Side.us, score: Score(++us, them), rotation: 1, p1: 'a')
+        else
+          (winner: Side.them, score: Score(us, ++them), rotation: 1, p1: 'a'),
+    ];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: PointHistory(points: points, teamName: 'Lions', opponent: 'Rivals'),
+      ),
+    ));
+
+    // One line: every running score appears exactly once per side.
+    expect(find.text('1'), findsNWidgets(2));
+    expect(find.text('23').hitTestable(), findsNothing);
+
+    await tester.drag(find.byType(SingleChildScrollView), const Offset(-2000, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Lions').hitTestable(), findsOneWidget);
+    expect(find.text('Rivals').hitTestable(), findsOneWidget);
+    expect(find.text('23').hitTestable(), findsOneWidget);
+  });
+}
