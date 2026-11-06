@@ -14,11 +14,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "138477403794-2grmk2hqveqcvs44rh0uu83i4dg1c1ev.apps.googleusercontent.com",
+          "client_id": "138477403794-vefg507m6nmcnr98aa5t8jvh2rir9dfe.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.volleystats.volleyball_stats",
-            "certificate_hash": "ceb88405077d47f1fc0e68d69f138c7d7552129f"
+            "certificate_hash": "bd81855ef07b29668991564189f461d25e81475d"
           }
         },
         {
