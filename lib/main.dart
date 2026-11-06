@@ -92,9 +92,19 @@ class _BootAppState extends State<BootApp> with WidgetsBindingObserver {
       if (mounted) setState(() => _store = store);
       return;
     }
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-    await Account.init();
-    _authChanges = FirebaseAuth.instance.authStateChanges().listen(_onUser);
+    try {
+      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+      await Account.init();
+      _authChanges = FirebaseAuth.instance.authStateChanges().listen(_onUser);
+    } catch (e, stackTrace) {
+      debugPrint('Could not initialize Firebase: $e\n$stackTrace');
+      if (!mounted) return;
+      setState(() {
+        _signedOut = true;
+        _error = 'Could not initialize Firebase. Check the Firebase configuration '
+            'and rebuild with --dart-define-from-file=.env.json.\n$e';
+      });
+    }
   }
 
   Future<void> _onUser(User? user) async {

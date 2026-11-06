@@ -49,20 +49,35 @@ class DefaultFirebaseOptions {
     }
   }
 
-  static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyD83QjPxNrh6zes_75X6--RjYIcyT8nUKo',
-    appId: '1:138477403794:web:714dd4cafcb3ed4960f04b',
-    messagingSenderId: '138477403794',
-    projectId: 'volleyballstatistics-526bc',
-    authDomain: 'volleyballstatistics-526bc.firebaseapp.com',
-    storageBucket: 'volleyballstatistics-526bc.firebasestorage.app',
-  );
+  static const _webApiKey = String.fromEnvironment('FIREBASE_WEB_API_KEY');
+  static const _androidApiKey = String.fromEnvironment('FIREBASE_ANDROID_API_KEY');
 
-  static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyD4L7qTQ_WJNLvUy6AyTRwk6F1eZ9sB7Kc',
-    appId: '1:138477403794:android:f4e1c9cdb06b45ed60f04b',
-    messagingSenderId: '138477403794',
-    projectId: 'volleyballstatistics-526bc',
-    storageBucket: 'volleyballstatistics-526bc.firebasestorage.app',
-  );
+  static FirebaseOptions get web {
+    if (_webApiKey.isEmpty) {
+      throw StateError('Missing FIREBASE_WEB_API_KEY. Build with --dart-define-from-file=.env.json.');
+    }
+    return FirebaseOptions(
+      apiKey: _webApiKey,
+      appId: '1:138477403794:web:714dd4cafcb3ed4960f04b',
+      messagingSenderId: '138477403794',
+      projectId: 'volleyballstatistics-526bc',
+      authDomain: 'volleyballstatistics-526bc.firebaseapp.com',
+      storageBucket: 'volleyballstatistics-526bc.firebasestorage.app',
+    );
+  }
+
+  static FirebaseOptions get android {
+    if (_androidApiKey.isEmpty) {
+      throw StateError(
+        'Missing FIREBASE_ANDROID_API_KEY. Build with --dart-define-from-file=.env.json.',
+      );
+    }
+    return FirebaseOptions(
+      apiKey: _androidApiKey,
+      appId: '1:138477403794:android:f4e1c9cdb06b45ed60f04b',
+      messagingSenderId: '138477403794',
+      projectId: 'volleyballstatistics-526bc',
+      storageBucket: 'volleyballstatistics-526bc.firebasestorage.app',
+    );
+  }
 }

@@ -47,5 +47,10 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
+/android/app/google-services.json
+
+# Local Firebase client configuration (values are embedded in client builds).
+.env.json
+
 #node
 node_modules/

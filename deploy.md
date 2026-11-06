@@ -12,6 +12,32 @@ flutter pub get         # fetch dependencies
 
 If `flutter doctor` complains about Android licenses: `flutter doctor --android-licenses`.
 
+### Firebase configuration (one time per checkout)
+
+Copy `.env.example.json` to `.env.json` and fill in the Firebase Web and Android
+API keys. The Web key is in Firebase Console > Project settings > General >
+Your apps > Web app config. The Android key is the `current_key` in
+`google-services.json`. `.env.json` is ignored by Git.
+Download `google-services.json` from Firebase Console > Project settings >
+General > Your apps > Android app and save it as
+`android/app/google-services.json`; that file is required by the Android build
+and is also ignored by Git.
+
+Pass the local Dart defines file to every run/build command that initializes
+Firebase, for example:
+
+```powershell
+flutter run --dart-define-from-file=.env.json
+flutter build apk --release --dart-define-from-file=.env.json
+flutter build web --dart-define-from-file=.env.json
+```
+
+Firebase client API keys are identifiers, not credentials that can be kept
+secret in a Flutter app: Dart define values are included in the compiled app,
+and Android's Google services configuration is needed by the native Firebase
+SDK. Restrict each key in Google Cloud Console to the APIs and app types it
+needs. Do not put service-account keys or other server credentials in this app.
+
 ## 1. Quick checks before building
 
 ```powershell
@@ -24,7 +50,7 @@ flutter test
 ### Build
 
 ```powershell
-flutter build apk --release
+flutter build apk --release --dart-define-from-file=.env.json
 ```
 
 Output file:
@@ -36,7 +62,7 @@ build\app\outputs\flutter-apk\app-release.apk
 Smaller, phone-specific APK (most modern phones are `arm64-v8a`):
 
 ```powershell
-flutter build apk --release --split-per-abi
+flutter build apk --release --split-per-abi --dart-define-from-file=.env.json
 # -> build\app\outputs\flutter-apk\app-arm64-v8a-release.apk
 ```
 
@@ -86,9 +112,9 @@ adb devices
 ### Run
 
 ```powershell
-flutter run                 # debug mode, hot reload: press r, hot restart: R, quit: q
-flutter run --release       # fast, real performance, no hot reload
-flutter run -d <device-id>  # if more than one device is connected
+flutter run --dart-define-from-file=.env.json                 # debug mode, hot reload: press r, hot restart: R, quit: q
+flutter run --release --dart-define-from-file=.env.json       # fast, real performance, no hot reload
+flutter run -d <device-id> --dart-define-from-file=.env.json  # if more than one device is connected
 ```
 
 The app stays installed on the phone after you disconnect.
@@ -96,7 +122,7 @@ The app stays installed on the phone after you disconnect.
 ### Install a built APK via USB (no copying)
 
 ```powershell
-flutter build apk --release
+flutter build apk --release --dart-define-from-file=.env.json
 flutter install             # installs the last built APK on the connected device
 # or
 adb install -r build\app\outputs\flutter-apk\app-release.apk
@@ -109,15 +135,15 @@ adb install -r build\app\outputs\flutter-apk\app-release.apk
    ```powershell
    adb pair <phone-ip>:<pairing-port>     # enter the 6-digit code
    adb connect <phone-ip>:<debug-port>    # port shown on the Wireless debugging screen
-   flutter run
+   flutter run --dart-define-from-file=.env.json
    ```
 
 ## 4. Other targets
 
 ```powershell
-flutter run -d chrome       # web, in the browser
+flutter run -d chrome --dart-define-from-file=.env.json  # web, in the browser
 flutter run -d windows      # Windows desktop (if enabled)
-flutter build web           # -> build\web
+flutter build web --dart-define-from-file=.env.json       # -> build\web
 ```
 
 ## 5. Regenerating assets (only when branding changes)
@@ -162,7 +188,7 @@ The user's UID is in Firebase console > Authentication > Users.
 ### Test build (Premium always on)
 
 ```powershell
-flutter build apk --release --dart-define=FAKE_BILLING=true
+flutter build apk --release --dart-define-from-file=.env.json --dart-define=FAKE_BILLING=true
 adb install -r build\app\outputs\flutter-apk\app-release.apk
 ```
 
@@ -175,7 +201,7 @@ shows the free version unless Premium is bought or granted.
 1. Create an upload key and sign release builds with it (the project still signs with the debug key, see
    [android/app/build.gradle.kts](android/app/build.gradle.kts)).
 2. Play Console: create the app with package `com.volleystats.volleyball_stats`, upload an `.aab`
-   (`flutter build appbundle --release`) to the **Internal testing** track.
+   (`flutter build appbundle --release --dart-define-from-file=.env.json`) to the **Internal testing** track.
 3. Play Console > Monetize > In-app products: create `premium`, set a price, activate it.
 4. Play Console > Settings > License testing: add your Google account, so test purchases aren't charged.
 5. The app picks up a `premium` purchase owned by the phone's Play account at start-up. There is no buy

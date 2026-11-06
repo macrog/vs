@@ -1,4 +1,8 @@
 {
+  "scripts": {
+    "build:test": "flutter build apk --release --dart-define-from-file=.env.json --dart-define=FAKE_BILLING=true",
+    "phoneInstall": "adb install -r build\\app\\outputs\\flutter-apk\\app-release.apk"
+  },
   "dependencies": {
     "impeccable": "^4.7.0"
   }
