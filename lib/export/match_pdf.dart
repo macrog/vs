@@ -160,7 +160,7 @@ Future<Uint8List> buildMatchPdf(AppStore store, VolleyMatch m, {int? setNumber})
       _table(
         headers: [S.colPlayer, S.colPts, S.colK, S.colAtt, S.colAE, S.colKPct, S.colB, S.colSrv,
           S.colA, S.colSE, S.colEff, S.colRec, S.colRE, S.colPerf, S.colPos, S.colAvg, S.colQ,
-          S.colOE, S.colOEPct],
+          S.colOE, S.colOEPct, S.colInv],
         rows: [
           for (final p in players)
             () {
@@ -188,6 +188,7 @@ Future<Uint8List> buildMatchPdf(AppStore store, VolleyMatch m, {int? setNumber})
                 fmtPct(report.team.otherErrors == 0
                     ? null
                     : ps.otherErrors * 100 / report.team.otherErrors),
+                fmtPct(ps.involvementPct(report.team.totalRallies)),
               ];
             }(),
         ],

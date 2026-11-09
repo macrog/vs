@@ -24,7 +24,8 @@ class PlayerStatsScreen extends StatelessWidget {
     final completed = store.matches
         .where((m) => m.isCompleted && m.participantIds().contains(playerId))
         .toList();
-    final s = computeStats(completed).player(playerId);
+    final report = computeStats(completed);
+    final s = report.player(playerId);
     final r = s.reception;
 
     return Scaffold(
@@ -54,6 +55,7 @@ class PlayerStatsScreen extends StatelessWidget {
               (S.positivePct, fmtPct(r.positivePct)),
               (S.avgRating, fmtAvg(r.average)),
               (S.qualityPct, fmtPct(r.qualityPct)),
+              (S.involvement, fmtPct(s.involvementPct(report.team.totalRallies))),
             ],
             valueColors: {
               S.serveEfficiency: ?serveEfficiencyColor(context, s.serveEfficiencyPct),
@@ -103,6 +105,7 @@ class PlayerStatsScreen extends StatelessWidget {
                 DataColumn(label: Text(S.colAvg), numeric: true),
                 DataColumn(label: Text(S.colOE), numeric: true),
                 DataColumn(label: Text(S.colOEPct), numeric: true),
+                DataColumn(label: Text(S.colInv), numeric: true),
               ],
               rows: [
                 for (final m in completed)
@@ -134,6 +137,7 @@ class PlayerStatsScreen extends StatelessWidget {
                         DataCell(Text(fmtPct(teamOtherErrors == 0
                             ? null
                             : ms.otherErrors * 100 / teamOtherErrors))),
+                        DataCell(Text(fmtPct(ms.involvementPct(matchReport.team.totalRallies)))),
                       ],
                     );
                   }(),

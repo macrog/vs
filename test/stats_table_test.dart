@@ -35,7 +35,7 @@ void main() {
 
     expect(find.text('#7').hitTestable(), findsOneWidget);
     expect(find.text('Eva').hitTestable(), findsOneWidget);
-    expect(find.text(S.colQ).hitTestable(), findsOneWidget);
+    expect(find.text(S.colInv).hitTestable(), findsOneWidget);
   });
 
   testWidgets('tapping a header sorts ascending, tapping again sorts descending', (tester) async {
@@ -140,13 +140,61 @@ void main() {
     final zeroErrorRow = players.indexWhere((player) => player.id == players[2].id);
     final receiverRow = players.indexWhere((player) => player.id == receiverId);
     expect(errorColumn, receptionColumn + 1);
-    expect(otherErrorColumn, numberTable.columns.length - 2);
-    expect(otherErrorPctColumn, numberTable.columns.length - 1);
+    expect(otherErrorColumn, numberTable.columns.length - 3);
+    expect(otherErrorPctColumn, numberTable.columns.length - 2);
+    expect(labels.last, S.colInv);
     expect((numberTable.rows[playerWith8ErrorsRow].cells[otherErrorColumn].child as Text).data, '8');
     expect((numberTable.rows[playerWith8ErrorsRow].cells[otherErrorPctColumn].child as Text).data,
         '25.0%');
     expect((numberTable.rows[receiverRow].cells[errorColumn].child as Text).data, '1');
     expect((numberTable.rows[zeroErrorRow].cells[otherErrorColumn].child as Text).data, '0');
+  });
+
+  testWidgets('player table shows involvement by recorded rally participation',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.load();
+    final team = store.addTeam(name: 'Lions');
+    final players = [
+      for (var i = 1; i <= 7; i++) store.addPlayer(name: 'P$i', number: i),
+    ];
+    for (final player in players) {
+      store.setTeamPlayer(team, player, member: true);
+    }
+    final match = store.startMatch(
+      team: team,
+      opponent: 'Rivals',
+      settings: store.defaultSettings,
+      lineup: [for (final player in players.take(6)) player.id],
+      firstServer: Side.us,
+    );
+    final replaced = match.currentSet.startingLineup.first;
+    final substitute = players.last.id;
+    store.recordPoint(match, PointType.unknownWon);
+    store.substitute(match, outId: replaced, inId: substitute);
+    store.recordPoint(match, PointType.unknownWon);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: PlayerStatsTable(players: players, report: computeStats([match])),
+        ),
+      ),
+    ));
+
+    final table = tester.widgetList<DataTable>(find.byType(DataTable)).last;
+    final labels = [for (final column in table.columns) (column.label as Text).data];
+    expect(labels.last, S.colInv);
+    final involvementColumn = labels.indexOf(S.colInv);
+    Text cellFor(String playerId) {
+      final row = players.indexWhere((player) => player.id == playerId);
+      return table.rows[row].cells[involvementColumn].child as Text;
+    }
+
+    expect(cellFor(replaced).data, '50.0%');
+    expect(cellFor(substitute).data, '50.0%');
+    expect(cellFor(match.currentSet.startingLineup[1]).data, '100.0%');
+    expect(cellFor(players[5].id).data, '100.0%');
   });
 
   testWidgets('point history is one line that scrolls under fixed team names', (tester) async {

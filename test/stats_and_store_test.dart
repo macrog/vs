@@ -166,6 +166,25 @@ void main() {
     expect(computeStats([m]).player(rot[2]).otherErrors, 1);
   });
 
+  test('player involvement counts only rallies played on court', () async {
+    final (store, match) = await newMatch(firstServer: Side.us, bench: 1);
+    final startingLineup = match.currentSet.startingLineup;
+    final substitute = store.benchFor(match).single.id;
+
+    store.recordPoint(match, PointType.unknownWon);
+    store.substitute(match, outId: startingLineup.first, inId: substitute);
+    store.recordPoint(match, PointType.unknownWon);
+
+    final report = computeStats([match]);
+    expect(report.team.totalRallies, 2);
+    expect(report.player(startingLineup.first).ralliesPlayed, 1);
+    expect(report.player(startingLineup.first).involvementPct(report.team.totalRallies), 50);
+    expect(report.player(substitute).ralliesPlayed, 1);
+    expect(report.player(substitute).involvementPct(report.team.totalRallies), 50);
+    expect(report.player(startingLineup[1]).involvementPct(report.team.totalRallies), 100);
+    expect(PlayerStats().involvementPct(0), isNull);
+  });
+
   test('scoring is locked once the set is decided; undo unlocks it', () async {
     final (store, m) = await newMatch(
         firstServer: Side.us, settings: const MatchSettings(pointsPerSet: 5));
