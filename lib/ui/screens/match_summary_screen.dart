@@ -75,6 +75,7 @@ class _MatchSummaryScreenState extends State<MatchSummaryScreen> {
     final text = Theme.of(context).textTheme;
     final report = computeStats([m], setNumber: selectedSet);
     final sets = setsWon(m);
+    final displayedSets = store.scoreByVenue(m, sets.us, sets.them);
     final winner = matchWinner(m);
     final participants = m.participantIds(selectedSet);
     final players = club.players.where((p) => participants.contains(p.id)).toList()
@@ -104,7 +105,7 @@ class _MatchSummaryScreenState extends State<MatchSummaryScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(S.vs(m.opponent)),
+        title: Text(store.matchTitle(m)),
         actions: [
           Builder(
             builder: (buttonContext) => IconButton(
@@ -144,7 +145,8 @@ class _MatchSummaryScreenState extends State<MatchSummaryScreen> {
                   Text('$status · ${fmtDate(m.createdAt)}',
                       style: text.labelLarge?.copyWith(color: m.isCompleted ? sideColor(context, winner) : null)),
                   const SizedBox(height: 4),
-                  Text('$teamName  ${sets.us} – ${sets.them}  ${m.opponent}',
+                  Text('${store.homeTeamName(m)}  ${displayedSets.home} – '
+                      '${displayedSets.away}  ${store.awayTeamName(m)}',
                       style: text.headlineSmall),
                   Text(
                     S.rulesSummary(s.setsToWin, s.playersOnCourt, s.pointsPerSet,
@@ -159,10 +161,15 @@ class _MatchSummaryScreenState extends State<MatchSummaryScreen> {
                       for (final r in setResults(m))
                         Chip(
                           side: BorderSide(color: sideColor(context, r.winner)),
-                          label: Text([
-                            '${S.setN(r.set.number)}: ${r.score.us}–${r.score.them}',
-                            if (setDuration(m, r.set) case final d?) '(${fmtMinutes(d)})',
-                          ].join(' ')),
+                          label: Text(() {
+                            final score = store.scoreByVenue(
+                                m, r.score.us, r.score.them);
+                            return [
+                              '${S.setN(r.set.number)}: ${score.home}–${score.away}',
+                              if (setDuration(m, r.set) case final d?)
+                                '(${fmtMinutes(d)})',
+                            ].join(' ');
+                          }()),
                         ),
                     ],
                   ),
@@ -270,16 +277,21 @@ class _BySetTable extends StatelessWidget {
           num(S.colRE),
           num(S.colPos),
           num(S.colAvg),
+          num(S.colOE),
         ],
         rows: [
           for (final r in setResults(match))
             () {
               final t = computeStats([match], setNumber: r.set.number).team;
+              final score = (
+                us: match.isHome ? r.score.us : r.score.them,
+                them: match.isHome ? r.score.them : r.score.us,
+              );
               return DataRow(
                 onSelectChanged: (_) => onTap(r.set.number),
                 cells: [
                   DataCell(Text('${r.set.number}')),
-                  DataCell(Text('${r.score.us}–${r.score.them}',
+                  DataCell(Text('${score.us}–${score.them}',
                       style: TextStyle(color: sideColor(context, r.winner), fontWeight: FontWeight.bold))),
                   DataCell(Text(fmtMinutes(setDuration(match, r.set)))),
                   DataCell(Text('${t.kills}')),
@@ -289,6 +301,7 @@ class _BySetTable extends StatelessWidget {
                   DataCell(Text('${t.receptionErrors}')),
                   DataCell(Text(fmtPct(t.reception.positivePct))),
                   DataCell(Text(fmtAvg(t.reception.average))),
+                  DataCell(Text('${t.otherErrors}')),
                 ],
               );
             }(),
@@ -309,6 +322,7 @@ class _ShareScopeSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final sets = setsWon(match);
+    final displayedSets = StoreScope.read(context).scoreByVenue(match, sets.us, sets.them);
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -322,7 +336,7 @@ class _ShareScopeSheet extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.picture_as_pdf_outlined),
               title: Text(S.wholeMatch),
-              subtitle: Text('${sets.us}–${sets.them}'),
+              subtitle: Text('${displayedSets.home}–${displayedSets.away}'),
               selected: selectedSet == null,
               onTap: () => Navigator.pop(context, (set: null)),
             ),
@@ -330,10 +344,14 @@ class _ShareScopeSheet extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.picture_as_pdf_outlined),
                 title: Text(S.setN(r.set.number)),
-                subtitle: Text([
-                  '${r.score.us}–${r.score.them}',
-                  if (setDuration(match, r.set) case final d?) fmtMinutes(d),
-                ].join(' · ')),
+                subtitle: Text(() {
+                  final score = StoreScope.read(context)
+                      .scoreByVenue(match, r.score.us, r.score.them);
+                  return [
+                    '${score.home}–${score.away}',
+                    if (setDuration(match, r.set) case final d?) fmtMinutes(d),
+                  ].join(' · ');
+                }()),
                 selected: selectedSet == r.set.number,
                 onTap: () => Navigator.pop(context, (set: r.set.number)),
               ),

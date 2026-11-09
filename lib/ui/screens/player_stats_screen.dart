@@ -24,7 +24,8 @@ class PlayerStatsScreen extends StatelessWidget {
     final completed = store.matches
         .where((m) => m.isCompleted && m.participantIds().contains(playerId))
         .toList();
-    final s = computeStats(completed).player(playerId);
+    final report = computeStats(completed);
+    final s = report.player(playerId);
     final r = s.reception;
 
     return Scaffold(
@@ -54,6 +55,7 @@ class PlayerStatsScreen extends StatelessWidget {
               (S.positivePct, fmtPct(r.positivePct)),
               (S.avgRating, fmtAvg(r.average)),
               (S.qualityPct, fmtPct(r.qualityPct)),
+              (S.involvement, fmtPct(s.involvementPct(report.team.totalRallies))),
             ],
             valueColors: {
               S.serveEfficiency: ?serveEfficiencyColor(context, s.serveEfficiencyPct),
@@ -98,19 +100,25 @@ class PlayerStatsScreen extends StatelessWidget {
                 DataColumn(label: Text(S.colSE), numeric: true),
                 DataColumn(label: Text(S.colEff), numeric: true),
                 DataColumn(label: Text(S.colRec), numeric: true),
+                DataColumn(label: Text(S.colRE), numeric: true),
                 DataColumn(label: Text(S.colPos), numeric: true),
                 DataColumn(label: Text(S.colAvg), numeric: true),
+                DataColumn(label: Text(S.colOE), numeric: true),
+                DataColumn(label: Text(S.colOEPct), numeric: true),
+                DataColumn(label: Text(S.colInv), numeric: true),
               ],
               rows: [
                 for (final m in completed)
                   () {
-                    final ms = computeStats([m]).player(playerId);
+                    final matchReport = computeStats([m]);
+                    final ms = matchReport.player(playerId);
+                    final teamOtherErrors = matchReport.team.otherErrors;
                     return DataRow(
                       onSelectChanged: (_) => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => MatchSummaryScreen(matchId: m.id)),
                       ),
                       cells: [
-                        DataCell(Text('${store.teamName(m)} ${S.vs(m.opponent)} · ${fmtDate(m.createdAt)}')),
+                        DataCell(Text('${store.matchTitle(m)} · ${fmtDate(m.createdAt)}')),
                         DataCell(Text('${ms.points}',
                             style: const TextStyle(fontWeight: FontWeight.bold))),
                         DataCell(Text('${ms.kills}')),
@@ -122,8 +130,14 @@ class PlayerStatsScreen extends StatelessWidget {
                         DataCell(Text('${ms.serviceErrors}')),
                         DataCell(ServeEfficiencyText(ms.serveEfficiencyPct)),
                         DataCell(Text('${ms.reception.total}')),
+                        DataCell(Text('${ms.receptionErrors}')),
                         DataCell(Text(fmtPct(ms.reception.positivePct))),
                         DataCell(Text(fmtAvg(ms.reception.average))),
+                        DataCell(Text('${ms.otherErrors}')),
+                        DataCell(Text(fmtPct(teamOtherErrors == 0
+                            ? null
+                            : ms.otherErrors * 100 / teamOtherErrors))),
+                        DataCell(Text(fmtPct(ms.involvementPct(matchReport.team.totalRallies)))),
                       ],
                     );
                   }(),

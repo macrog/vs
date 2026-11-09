@@ -147,7 +147,7 @@ typedef _StatColumn = ({
   Widget Function(PlayerStats s) cell,
 });
 
-List<_StatColumn> _statColumns() {
+List<_StatColumn> _statColumns(int teamOtherErrors, int totalRallies) {
   _StatColumn count(String label, int Function(PlayerStats s) v) =>
       (label: label, value: v, cell: (s) => Text('${v(s)}'));
   _StatColumn pct(String label, double? Function(PlayerStats s) v) =>
@@ -172,6 +172,7 @@ List<_StatColumn> _statColumns() {
       cell: (s) => ServeEfficiencyText(s.serveEfficiencyPct),
     ),
     count(S.colRec, (s) => s.reception.total),
+    count(S.colRE, (s) => s.receptionErrors),
     pct(S.colPerf, (s) => s.reception.perfectPct),
     pct(S.colPos, (s) => s.reception.positivePct),
     (
@@ -180,6 +181,12 @@ List<_StatColumn> _statColumns() {
       cell: (s) => Text(fmtAvg(s.reception.average)),
     ),
     pct(S.colQ, (s) => s.reception.qualityPct),
+    count(S.colOE, (s) => s.otherErrors),
+    pct(
+      S.colOEPct,
+      (s) => teamOtherErrors == 0 ? null : s.otherErrors * 100 / teamOtherErrors,
+    ),
+    pct(S.colInv, (s) => s.involvementPct(totalRallies)),
   ];
 }
 
@@ -234,7 +241,10 @@ class _PlayerStatsTableState extends State<PlayerStatsTable> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final onTap = widget.onTap;
-    final columns = _statColumns();
+    final columns = _statColumns(
+      widget.report.team.otherErrors,
+      widget.report.team.totalRallies,
+    );
     final players = _sorted(columns);
     ValueChanged<bool?>? select(Player p) => onTap == null ? null : (_) => onTap(p);
     // Both tables share row heights so their rows line up.

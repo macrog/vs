@@ -225,9 +225,10 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
   Future<void> _endSet() async {
     final m = _match;
     final score = _store.stateOf(m).score;
+    final displayedScore = _store.scoreByVenue(m, score.us, score.them);
     final ok = await confirmAction(
       context,
-      title: S.endSetQ(m.currentSet.number, score.us, score.them),
+      title: S.endSetQ(m.currentSet.number, displayedScore.home, displayedScore.away),
       body: setWinner(score, m.currentSet.pointsToWin) == null ? S.endSetNoWinner : null,
       action: S.endSet,
     );
@@ -429,6 +430,7 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
           setNumber: set.number,
           setsUs: sets.us,
           setsThem: sets.them,
+          teamIsHome: m.isHome,
           compact: compact,
         );
 
@@ -628,13 +630,14 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
 
   Widget _setOverPanel(VolleyMatch m, SetState st) {
     final canNext = _store.canStartNextSet(m);
+    final displayedScore = _store.scoreByVenue(m, st.score.us, st.score.them);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(S.setOver(m.currentSet.number, st.score.us, st.score.them),
+            Text(S.setOver(m.currentSet.number, displayedScore.home, displayedScore.away),
                 style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(S.undoReopensSet),
@@ -673,6 +676,7 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
   /// Shown once a team reaches the target with a two-point lead: scoring is locked.
   Widget _setDecidedPanel(VolleyMatch m, SetState st, Side winner) {
     final name = winner == Side.us ? _store.teamName(m) : m.opponent;
+    final displayedScore = _store.scoreByVenue(m, st.score.us, st.score.them);
     return Card(
       color: StatColors.of(context).highlight,
       child: Padding(
@@ -686,7 +690,8 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    S.setDecided(name, m.currentSet.number, st.score.us, st.score.them),
+                    S.setDecided(
+                        name, m.currentSet.number, displayedScore.home, displayedScore.away),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),

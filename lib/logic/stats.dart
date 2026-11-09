@@ -38,9 +38,13 @@ class PlayerStats with AttackStats {
   int serves = 0;
   int serviceErrors = 0;
   int otherErrors = 0;
+  int ralliesPlayed = 0;
   final ReceptionStats reception = ReceptionStats();
 
   int get receptionErrors => reception.errors;
+
+  double? involvementPct(int totalRallies) =>
+      totalRallies == 0 ? null : ralliesPlayed * 100 / totalRallies;
 
   /// (aces − service errors) ÷ serves; positive means more aces than errors.
   double? get serveEfficiencyPct => serves == 0 ? null : (aces - serviceErrors) * 100 / serves;
@@ -57,6 +61,7 @@ class TeamStats with AttackStats {
   int setsLost = 0;
   int pointsWon = 0;
   int pointsLost = 0;
+  int totalRallies = 0;
   int blocks = 0;
   int aces = 0;
   int serves = 0;
@@ -105,6 +110,12 @@ StatsReport computeStats(Iterable<VolleyMatch> matches, {int? setNumber}) {
 
     for (final e in m.events) {
       if (setNumber != null && e.setNumber != setNumber) continue;
+      if (e.isPoint) {
+        t.totalRallies++;
+        for (final id in e.rotation.toSet()) {
+          r._mut(id).ralliesPlayed++;
+        }
+      }
       if (e.pointWinner == Side.us) t.pointsWon++;
       if (e.pointWinner == Side.them) t.pointsLost++;
       if (e.kind == EventKind.substitution) t.substitutions++;

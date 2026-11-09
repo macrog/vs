@@ -228,6 +228,9 @@ class S {
   // Match / set setup
   static String get newMatch => _t('New match', 'Nuevo partido');
   static String get opponentName => _t('Opponent name', 'Nombre del rival');
+  static String get matchVenue => _t('Venue', 'Ubicación');
+  static String get home => _t('Home', 'Local');
+  static String get away => _t('Away', 'Visitante');
   static String bestOf(int setsToWin) =>
       _t('Best of ${setsToWin * 2 - 1}', 'Al mejor de ${setsToWin * 2 - 1}');
   static String get startingRotation => _t('Starting rotation', 'Rotación inicial');
@@ -495,6 +498,10 @@ class S {
   static String get colKPct => _t('K%', 'PA%');
   static String get colRec => 'Rec';
   static String get colRE => _t('RE', 'ER');
+  static String get colOE => _t('OE', 'OE');
+  static String get colOEPct => 'OE%';
+  static String get colInv => _t('Inv%', '%Part');
+  static String get involvement => _t('Rally involvement', 'Participación en jugadas');
   static String get colPerf => 'Perf%';
   static String get colPos => 'Pos%';
   static String get colAvg => _t('Avg', 'Med');
@@ -512,10 +519,14 @@ class S {
         (colSE, _t('service errors', 'errores de saque')),
         (colEff, _t('serve efficiency (A − SE) ÷ Srv', 'eficacia de saque (A − ES) ÷ Sq')),
         (colRec, _t('receptions', 'recepciones')),
+        (colRE, _t('receptions rated 0', 'recepciones valoradas con 0')),
         (colPerf, _t('rated 3', 'valoradas 3')),
         (colPos, _t('rated 2 or 3', 'valoradas 2 o 3')),
         (colAvg, _t('average rating (0–3)', 'valoración media (0–3)')),
         (colQ, _t('sum of ratings ÷ (3 × receptions)', 'suma de valoraciones ÷ (3 × recepciones)')),
+        (colOE, _t('other errors', 'otros errores')),
+        (colOEPct, _t('share of team other errors', 'porcentaje de otros errores del equipo')),
+        (colInv, _t('share of recorded rallies played', 'porcentaje de jugadas registradas en pista')),
       ];
 
   // PDF export

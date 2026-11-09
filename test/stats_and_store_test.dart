@@ -159,9 +159,30 @@ void main() {
     expect(t.pointsGiven, 3);
     expect(t.pointsReceived, 3);
     expect(t.otherErrors, 1);
+    expect(computeStats([m], setNumber: m.currentSet.number).team.otherErrors, 1);
 
     expect(m.events.where((e) => e.involves(server)).length, 1);
     expect(m.events.where((e) => e.involves(rot[3])).single.pointType, PointType.attackError);
+    expect(computeStats([m]).player(rot[2]).otherErrors, 1);
+  });
+
+  test('player involvement counts only rallies played on court', () async {
+    final (store, match) = await newMatch(firstServer: Side.us, bench: 1);
+    final startingLineup = match.currentSet.startingLineup;
+    final substitute = store.benchFor(match).single.id;
+
+    store.recordPoint(match, PointType.unknownWon);
+    store.substitute(match, outId: startingLineup.first, inId: substitute);
+    store.recordPoint(match, PointType.unknownWon);
+
+    final report = computeStats([match]);
+    expect(report.team.totalRallies, 2);
+    expect(report.player(startingLineup.first).ralliesPlayed, 1);
+    expect(report.player(startingLineup.first).involvementPct(report.team.totalRallies), 50);
+    expect(report.player(substitute).ralliesPlayed, 1);
+    expect(report.player(substitute).involvementPct(report.team.totalRallies), 50);
+    expect(report.player(startingLineup[1]).involvementPct(report.team.totalRallies), 100);
+    expect(PlayerStats().involvementPct(0), isNull);
   });
 
   test('scoring is locked once the set is decided; undo unlocks it', () async {
@@ -240,6 +261,18 @@ void main() {
     expect(m.pointsToWinForSet(3), 11);
   });
 
+  test('away venue puts the selected team second and is saved', () async {
+    final (store, match) = await newMatch();
+
+    store.updateMatchVenue(match, isHome: false);
+
+    expect(store.matchTitle(match), 'Rivals vs Team');
+    expect(store.scoreByVenue(match, 17, 12), (home: 12, away: 17));
+    final reloaded = await AppStore.load();
+    expect(reloaded.matches.single.isHome, isFalse);
+    expect(reloaded.matchTitle(reloaded.matches.single), 'Rivals vs Team');
+  });
+
   test('stats can be filtered to a single set', () async {
     final (store, m) = await newMatch(
         firstServer: Side.us, settings: const MatchSettings(pointsPerSet: 5));
@@ -271,6 +304,7 @@ void main() {
     expect(m.settings.setsToWin, 2);
     expect(m.settings.playersOnCourt, 6);
     expect(m.pointsToWinForSet(3), 15);
+    expect(m.isHome, isTrue);
   });
 
   test('last used match rules become the default', () async {
@@ -320,7 +354,31 @@ void main() {
     expect(store.stateOf(m).score, const Score(0, 1));
     final report = computeStats([m]);
     expect(report.team.receptionErrors, 1);
+    expect(report.player(receiver).receptionErrors, 1);
     expect(report.player(receiver).reception.counts[0], 1);
+  });
+
+  test('reception errors aggregate across matches', () async {
+    final (store, first) = await newMatch();
+    final rotation = store.stateOf(first).rotation;
+    store.recordReception(first, rotation[4], 0);
+
+    final team = store.teamOf(first)!;
+    final lineup = first.currentSet.startingLineup;
+    final second = store.startMatch(
+      team: team,
+      opponent: 'Another rival',
+      settings: first.settings,
+      lineup: lineup,
+      firstServer: Side.them,
+    );
+    store.recordReception(second, store.stateOf(second).rotation[3], 0);
+
+    final report = computeStats([first, second]);
+    expect(report.team.receptionErrors, 2);
+    expect(report.team.reception.counts[0], 2);
+    expect(report.player(rotation[4]).receptionErrors, 1);
+    expect(report.player(store.stateOf(second).rotation[3]).receptionErrors, 1);
   });
 
   test('reception then rally outcome; serves credited to position 1', () async {

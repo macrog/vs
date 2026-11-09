@@ -383,6 +383,15 @@ class AppStore extends ChangeNotifier {
 
   String teamName(VolleyMatch m) => teamOf(m)?.name ?? S.defaultTeamName;
 
+  String homeTeamName(VolleyMatch m) => m.isHome ? teamName(m) : m.opponent;
+
+  String awayTeamName(VolleyMatch m) => m.isHome ? m.opponent : teamName(m);
+
+  String matchTitle(VolleyMatch m) => '${homeTeamName(m)} ${S.vs(awayTeamName(m))}';
+
+  ({int home, int away}) scoreByVenue(VolleyMatch m, int us, int them) =>
+      m.isHome ? (home: us, away: them) : (home: them, away: us);
+
   /// Players who may be picked for this match (eligible team roster).
   List<Player> candidatesFor(Team t) => club.eligibleRoster(t);
 
@@ -394,6 +403,7 @@ class AppStore extends ChangeNotifier {
     required MatchSettings settings,
     required List<String> lineup,
     required Side firstServer,
+    bool isHome = true,
   }) {
     _checkLineup(team, lineup, settings.playersOnCourt);
     final m = VolleyMatch(
@@ -402,6 +412,7 @@ class AppStore extends ChangeNotifier {
       opponent: opponent,
       settings: settings,
       createdAt: DateTime.now(),
+      isHome: isHome,
     );
     m.sets.add(SetInfo(
       number: 1,
@@ -414,6 +425,12 @@ class AppStore extends ChangeNotifier {
     _backend.saveSetting(SettingKeys.matchDefaults, settings.toJson());
     _saveMatch(m);
     return m;
+  }
+
+  void updateMatchVenue(VolleyMatch m, {required bool isHome}) {
+    if (m.isHome == isHome) return;
+    m.isHome = isHome;
+    _saveMatch(m);
   }
 
   void _checkLineup(Team? team, List<String> lineup, int size) {

@@ -24,6 +24,7 @@ class _SetupScreenState extends State<SetupScreen> {
   List<String?> _lineup = List.filled(6, null);
   Side _firstServer = Side.us;
   String? _teamId;
+  bool _isHome = true;
   bool _initialized = false;
 
   Team? get _team => StoreScope.read(context).club.teamById(_teamId);
@@ -99,6 +100,7 @@ class _SetupScreenState extends State<SetupScreen> {
         settings: _settings,
         lineup: lineup,
         firstServer: _firstServer,
+        isHome: _isHome,
       );
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => LiveMatchScreen(matchId: match.id)),
@@ -222,9 +224,18 @@ class _SetupScreenState extends State<SetupScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  SegmentedButton<bool>(
+                    segments: [
+                      ButtonSegment(value: true, label: Text(S.home)),
+                      ButtonSegment(value: false, label: Text(S.away)),
+                    ],
+                    selected: {_isHome},
+                    onSelectionChanged: (v) => setState(() => _isHome = v.first),
+                  ),
+                  const SizedBox(height: 16),
                   _rules(context),
                 ] else
-                  Text(S.vs(m.opponent), style: text.titleLarge),
+                  Text(StoreScope.read(context).matchTitle(m), style: text.titleLarge),
                 const SizedBox(height: 20),
                 if (team == null)
                   const SizedBox.shrink()
