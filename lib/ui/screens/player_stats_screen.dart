@@ -98,13 +98,18 @@ class PlayerStatsScreen extends StatelessWidget {
                 DataColumn(label: Text(S.colSE), numeric: true),
                 DataColumn(label: Text(S.colEff), numeric: true),
                 DataColumn(label: Text(S.colRec), numeric: true),
+                DataColumn(label: Text(S.colRE), numeric: true),
                 DataColumn(label: Text(S.colPos), numeric: true),
                 DataColumn(label: Text(S.colAvg), numeric: true),
+                DataColumn(label: Text(S.colOE), numeric: true),
+                DataColumn(label: Text(S.colOEPct), numeric: true),
               ],
               rows: [
                 for (final m in completed)
                   () {
-                    final ms = computeStats([m]).player(playerId);
+                    final matchReport = computeStats([m]);
+                    final ms = matchReport.player(playerId);
+                    final teamOtherErrors = matchReport.team.otherErrors;
                     return DataRow(
                       onSelectChanged: (_) => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => MatchSummaryScreen(matchId: m.id)),
@@ -122,8 +127,13 @@ class PlayerStatsScreen extends StatelessWidget {
                         DataCell(Text('${ms.serviceErrors}')),
                         DataCell(ServeEfficiencyText(ms.serveEfficiencyPct)),
                         DataCell(Text('${ms.reception.total}')),
+                        DataCell(Text('${ms.receptionErrors}')),
                         DataCell(Text(fmtPct(ms.reception.positivePct))),
                         DataCell(Text(fmtAvg(ms.reception.average))),
+                        DataCell(Text('${ms.otherErrors}')),
+                        DataCell(Text(fmtPct(teamOtherErrors == 0
+                            ? null
+                            : ms.otherErrors * 100 / teamOtherErrors))),
                       ],
                     );
                   }(),

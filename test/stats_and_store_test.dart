@@ -162,6 +162,7 @@ void main() {
 
     expect(m.events.where((e) => e.involves(server)).length, 1);
     expect(m.events.where((e) => e.involves(rot[3])).single.pointType, PointType.attackError);
+    expect(computeStats([m]).player(rot[2]).otherErrors, 1);
   });
 
   test('scoring is locked once the set is decided; undo unlocks it', () async {
@@ -333,7 +334,31 @@ void main() {
     expect(store.stateOf(m).score, const Score(0, 1));
     final report = computeStats([m]);
     expect(report.team.receptionErrors, 1);
+    expect(report.player(receiver).receptionErrors, 1);
     expect(report.player(receiver).reception.counts[0], 1);
+  });
+
+  test('reception errors aggregate across matches', () async {
+    final (store, first) = await newMatch();
+    final rotation = store.stateOf(first).rotation;
+    store.recordReception(first, rotation[4], 0);
+
+    final team = store.teamOf(first)!;
+    final lineup = first.currentSet.startingLineup;
+    final second = store.startMatch(
+      team: team,
+      opponent: 'Another rival',
+      settings: first.settings,
+      lineup: lineup,
+      firstServer: Side.them,
+    );
+    store.recordReception(second, store.stateOf(second).rotation[3], 0);
+
+    final report = computeStats([first, second]);
+    expect(report.team.receptionErrors, 2);
+    expect(report.team.reception.counts[0], 2);
+    expect(report.player(rotation[4]).receptionErrors, 1);
+    expect(report.player(store.stateOf(second).rotation[3]).receptionErrors, 1);
   });
 
   test('reception then rally outcome; serves credited to position 1', () async {

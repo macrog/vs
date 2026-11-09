@@ -6,6 +6,7 @@ import 'package:volleyball_stats/l10n/strings.dart';
 import 'package:volleyball_stats/logic/match_engine.dart';
 import 'package:volleyball_stats/logic/stats.dart';
 import 'package:volleyball_stats/models/enums.dart';
+import 'package:volleyball_stats/models/match.dart';
 import 'package:volleyball_stats/models/match_event.dart';
 import 'package:volleyball_stats/models/team.dart';
 import 'package:volleyball_stats/ui/widgets/set_analysis.dart';
@@ -89,6 +90,63 @@ void main() {
     await tester.tap(find.text(S.colPlayer));
     await tester.pumpAndSettle();
     expect(order(), ['#6', '#5', '#4', '#3', '#2', '#1']);
+  });
+
+  testWidgets('other-error columns come last and show share of team errors',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.load();
+    final team = store.addTeam(name: 'Lions');
+    final players = [
+      for (var i = 1; i <= 6; i++) store.addPlayer(name: 'P$i', number: i),
+    ];
+    for (final player in players) {
+      store.setTeamPlayer(team, player, member: true);
+    }
+    final match = store.startMatch(
+      team: team,
+      opponent: 'Rivals',
+      settings: const MatchSettings(pointsPerSet: 50),
+      lineup: [for (final player in players) player.id],
+      firstServer: Side.them,
+    );
+    final receiverId = store.stateOf(match).rotation[4];
+    store.recordReception(match, receiverId, 0);
+    for (var i = 0; i < 8; i++) {
+      store.recordPoint(match, PointType.otherError, playerIds: [players[0].id]);
+    }
+    for (var i = 0; i < 24; i++) {
+      store.recordPoint(match, PointType.otherError, playerIds: [players[1].id]);
+    }
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: PlayerStatsTable(players: players, report: computeStats([match])),
+        ),
+      ),
+    ));
+
+    final numberTable = tester.widgetList<DataTable>(find.byType(DataTable)).last;
+    final labels = [
+      for (final column in numberTable.columns)
+        (column.label as Text).data,
+    ];
+    final receptionColumn = labels.indexOf(S.colRec);
+    final errorColumn = labels.indexOf(S.colRE);
+    final otherErrorColumn = labels.indexOf(S.colOE);
+    final otherErrorPctColumn = labels.indexOf(S.colOEPct);
+    final playerWith8ErrorsRow = players.indexWhere((player) => player.id == players[0].id);
+    final zeroErrorRow = players.indexWhere((player) => player.id == players[2].id);
+    final receiverRow = players.indexWhere((player) => player.id == receiverId);
+    expect(errorColumn, receptionColumn + 1);
+    expect(otherErrorColumn, numberTable.columns.length - 2);
+    expect(otherErrorPctColumn, numberTable.columns.length - 1);
+    expect((numberTable.rows[playerWith8ErrorsRow].cells[otherErrorColumn].child as Text).data, '8');
+    expect((numberTable.rows[playerWith8ErrorsRow].cells[otherErrorPctColumn].child as Text).data,
+        '25.0%');
+    expect((numberTable.rows[receiverRow].cells[errorColumn].child as Text).data, '1');
+    expect((numberTable.rows[zeroErrorRow].cells[otherErrorColumn].child as Text).data, '0');
   });
 
   testWidgets('point history is one line that scrolls under fixed team names', (tester) async {

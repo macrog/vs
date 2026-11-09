@@ -498,6 +498,8 @@ class S {
   static String get colKPct => _t('K%', 'PA%');
   static String get colRec => 'Rec';
   static String get colRE => _t('RE', 'ER');
+  static String get colOE => _t('OE', 'OE');
+  static String get colOEPct => 'OE%';
   static String get colPerf => 'Perf%';
   static String get colPos => 'Pos%';
   static String get colAvg => _t('Avg', 'Med');
@@ -515,10 +517,13 @@ class S {
         (colSE, _t('service errors', 'errores de saque')),
         (colEff, _t('serve efficiency (A − SE) ÷ Srv', 'eficacia de saque (A − ES) ÷ Sq')),
         (colRec, _t('receptions', 'recepciones')),
+        (colRE, _t('receptions rated 0', 'recepciones valoradas con 0')),
         (colPerf, _t('rated 3', 'valoradas 3')),
         (colPos, _t('rated 2 or 3', 'valoradas 2 o 3')),
         (colAvg, _t('average rating (0–3)', 'valoración media (0–3)')),
         (colQ, _t('sum of ratings ÷ (3 × receptions)', 'suma de valoraciones ÷ (3 × recepciones)')),
+        (colOE, _t('other errors', 'otros errores')),
+        (colOEPct, _t('share of team other errors', 'porcentaje de otros errores del equipo')),
       ];
 
   // PDF export
