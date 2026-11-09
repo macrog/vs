@@ -159,6 +159,7 @@ void main() {
     expect(t.pointsGiven, 3);
     expect(t.pointsReceived, 3);
     expect(t.otherErrors, 1);
+    expect(computeStats([m], setNumber: m.currentSet.number).team.otherErrors, 1);
 
     expect(m.events.where((e) => e.involves(server)).length, 1);
     expect(m.events.where((e) => e.involves(rot[3])).single.pointType, PointType.attackError);

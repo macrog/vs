@@ -277,6 +277,7 @@ class _BySetTable extends StatelessWidget {
           num(S.colRE),
           num(S.colPos),
           num(S.colAvg),
+          num(S.colOE),
         ],
         rows: [
           for (final r in setResults(match))
@@ -300,6 +301,7 @@ class _BySetTable extends StatelessWidget {
                   DataCell(Text('${t.receptionErrors}')),
                   DataCell(Text(fmtPct(t.reception.positivePct))),
                   DataCell(Text(fmtAvg(t.reception.average))),
+                  DataCell(Text('${t.otherErrors}')),
                 ],
               );
             }(),
