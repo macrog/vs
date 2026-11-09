@@ -228,6 +228,9 @@ class S {
   // Match / set setup
   static String get newMatch => _t('New match', 'Nuevo partido');
   static String get opponentName => _t('Opponent name', 'Nombre del rival');
+  static String get matchVenue => _t('Venue', 'Ubicación');
+  static String get home => _t('Home', 'Local');
+  static String get away => _t('Away', 'Visitante');
   static String bestOf(int setsToWin) =>
       _t('Best of ${setsToWin * 2 - 1}', 'Al mejor de ${setsToWin * 2 - 1}');
   static String get startingRotation => _t('Starting rotation', 'Rotación inicial');

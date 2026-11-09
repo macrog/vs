@@ -107,6 +107,7 @@ class VolleyMatch {
     required this.opponent,
     required this.settings,
     required this.createdAt,
+    this.isHome = true,
     this.status = MatchStatus.inProgress,
     this.completedAt,
     List<SetInfo>? sets,
@@ -119,6 +120,7 @@ class VolleyMatch {
   /// Empty for matches saved before multiple teams existed; fixed on load.
   String teamId;
   String opponent;
+  bool isHome;
   final MatchSettings settings;
   MatchStatus status;
   final DateTime createdAt;
@@ -152,6 +154,7 @@ class VolleyMatch {
         'id': id,
         'teamId': teamId,
         'opponent': opponent,
+        'isHome': isHome,
         'settings': settings.toJson(),
         'status': status.name,
         'createdAt': createdAt.toIso8601String(),
@@ -164,6 +167,7 @@ class VolleyMatch {
         id: j['id'] as String,
         teamId: j['teamId'] as String? ?? '',
         opponent: j['opponent'] as String,
+        isHome: j['isHome'] as bool? ?? true,
         // Matches saved before settings existed only stored setsToWin.
         settings: j['settings'] == null
             ? MatchSettings(setsToWin: j['setsToWin'] as int? ?? 3)

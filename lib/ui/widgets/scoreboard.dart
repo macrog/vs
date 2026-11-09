@@ -15,6 +15,7 @@ class Scoreboard extends StatelessWidget {
     required this.setNumber,
     required this.setsUs,
     required this.setsThem,
+    this.teamIsHome = true,
     this.compact = false,
   });
 
@@ -25,6 +26,7 @@ class Scoreboard extends StatelessWidget {
   final int setNumber;
   final int setsUs;
   final int setsThem;
+  final bool teamIsHome;
 
   /// One-line bar pinned above the live screen once the full board scrolls away.
   final bool compact;
@@ -33,30 +35,67 @@ class Scoreboard extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = StatColors.of(context);
-    if (compact) return _compact(context, colors);
+    final firstIsUs = teamIsHome;
+    final firstName = firstIsUs ? teamName : opponent;
+    final secondName = firstIsUs ? opponent : teamName;
+    final firstScore = firstIsUs ? score.us : score.them;
+    final secondScore = firstIsUs ? score.them : score.us;
+    final firstServing = serving == (firstIsUs ? Side.us : Side.them);
+    final secondServing = serving == (firstIsUs ? Side.them : Side.us);
+    final firstColor = firstIsUs ? colors.us : colors.them;
+    final secondColor = firstIsUs ? colors.them : colors.us;
+    final firstSets = firstIsUs ? setsUs : setsThem;
+    final secondSets = firstIsUs ? setsThem : setsUs;
+    if (compact) {
+      return _compact(
+        context,
+        firstName,
+        secondName,
+        firstScore,
+        secondScore,
+        firstServing,
+        secondServing,
+        firstColor,
+        secondColor,
+        firstSets,
+        secondSets,
+      );
+    }
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
         child: Row(
           children: [
-            Expanded(child: _side(context, teamName, score.us, serving == Side.us, colors.us)),
+            Expanded(child: _side(context, firstName, firstScore, firstServing, firstColor)),
             Column(
               children: [
                 Text(S.setN(setNumber), style: text.labelLarge),
-                Text('$setsUs–$setsThem',
+                Text('$firstSets–$secondSets',
                     style: text.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
                 Text(S.sets, style: text.labelSmall),
               ],
             ),
-            Expanded(child: _side(context, opponent, score.them, serving == Side.them, colors.them)),
+            Expanded(child: _side(context, secondName, secondScore, secondServing, secondColor)),
           ],
         ),
       ),
     );
   }
 
-  Widget _compact(BuildContext context, StatColors colors) {
+  Widget _compact(
+    BuildContext context,
+    String firstName,
+    String secondName,
+    int firstScore,
+    int secondScore,
+    bool firstServing,
+    bool secondServing,
+    Color firstColor,
+    Color secondColor,
+    int firstSets,
+    int secondSets,
+  ) {
     final theme = Theme.of(context);
     final text = theme.textTheme;
     Widget name(String value, Color color) => Flexible(
@@ -86,24 +125,25 @@ class Scoreboard extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  if (serving == Side.us) ball(colors.us),
-                  name(teamName, colors.us),
+                  if (firstServing) ball(firstColor),
+                  name(firstName, firstColor),
                   const SizedBox(width: 8),
-                  points(score.us, colors.us),
+                  points(firstScore, firstColor),
                 ],
               ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text('${S.setN(setNumber)} · $setsUs–$setsThem', style: text.labelLarge),
+              child: Text('${S.setN(setNumber)} · $firstSets–$secondSets',
+                  style: text.labelLarge),
             ),
             Expanded(
               child: Row(
                 children: [
-                  points(score.them, colors.them),
+                  points(secondScore, secondColor),
                   const SizedBox(width: 8),
-                  name(opponent, colors.them),
-                  if (serving == Side.them) ball(colors.them),
+                  name(secondName, secondColor),
+                  if (secondServing) ball(secondColor),
                 ],
               ),
             ),

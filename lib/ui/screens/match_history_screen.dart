@@ -25,9 +25,12 @@ class MatchHistoryScreen extends StatelessWidget {
               itemBuilder: (context, i) {
                 final m = store.matches[i];
                 final sets = setsWon(m);
+                final displayedSets = store.scoreByVenue(m, sets.us, sets.them);
                 final winner = matchWinner(m);
-                final setScores =
-                    setResults(m).map((r) => '${r.score.us}–${r.score.them}').join(', ');
+                final setScores = setResults(m).map((r) {
+                  final score = store.scoreByVenue(m, r.score.us, r.score.them);
+                  return '${score.home}–${score.away}';
+                }).join(', ');
                 final colors = StatColors.of(context);
                 return ListTile(
                   leading: CircleAvatar(
@@ -42,10 +45,33 @@ class MatchHistoryScreen extends StatelessWidget {
                             null => '–',
                           }),
                   ),
-                  title: Text('${store.teamName(m)} ${S.vs(m.opponent)}'),
+                  title: Text(store.matchTitle(m)),
                   subtitle: Text(
                       '${fmtDate(m.createdAt)} · ${m.isCompleted ? setScores : S.inProgress}'),
-                  trailing: Text('${sets.us}–${sets.them}', style: text.titleLarge),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('${displayedSets.home}–${displayedSets.away}',
+                          style: text.titleLarge),
+                      PopupMenuButton<bool>(
+                        tooltip: S.matchVenue,
+                        onSelected: (isHome) =>
+                            store.updateMatchVenue(m, isHome: isHome),
+                        itemBuilder: (context) => [
+                          CheckedPopupMenuItem(
+                            value: true,
+                            checked: m.isHome,
+                            child: Text(S.home),
+                          ),
+                          CheckedPopupMenuItem(
+                            value: false,
+                            checked: !m.isHome,
+                            child: Text(S.away),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => m.isCompleted
                         ? MatchSummaryScreen(matchId: m.id)

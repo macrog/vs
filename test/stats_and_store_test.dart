@@ -240,6 +240,18 @@ void main() {
     expect(m.pointsToWinForSet(3), 11);
   });
 
+  test('away venue puts the selected team second and is saved', () async {
+    final (store, match) = await newMatch();
+
+    store.updateMatchVenue(match, isHome: false);
+
+    expect(store.matchTitle(match), 'Rivals vs Team');
+    expect(store.scoreByVenue(match, 17, 12), (home: 12, away: 17));
+    final reloaded = await AppStore.load();
+    expect(reloaded.matches.single.isHome, isFalse);
+    expect(reloaded.matchTitle(reloaded.matches.single), 'Rivals vs Team');
+  });
+
   test('stats can be filtered to a single set', () async {
     final (store, m) = await newMatch(
         firstServer: Side.us, settings: const MatchSettings(pointsPerSet: 5));
@@ -271,6 +283,7 @@ void main() {
     expect(m.settings.setsToWin, 2);
     expect(m.settings.playersOnCourt, 6);
     expect(m.pointsToWinForSet(3), 15);
+    expect(m.isHome, isTrue);
   });
 
   test('last used match rules become the default', () async {

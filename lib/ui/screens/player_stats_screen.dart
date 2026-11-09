@@ -110,7 +110,7 @@ class PlayerStatsScreen extends StatelessWidget {
                         MaterialPageRoute(builder: (_) => MatchSummaryScreen(matchId: m.id)),
                       ),
                       cells: [
-                        DataCell(Text('${store.teamName(m)} ${S.vs(m.opponent)} · ${fmtDate(m.createdAt)}')),
+                        DataCell(Text('${store.matchTitle(m)} · ${fmtDate(m.createdAt)}')),
                         DataCell(Text('${ms.points}',
                             style: const TextStyle(fontWeight: FontWeight.bold))),
                         DataCell(Text('${ms.kills}')),

@@ -85,8 +85,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               for (final m in teamMatches)
                 (
                   m.id,
-                  '${team == null ? '${store.teamName(m)} ' : ''}${S.vs(m.opponent)} · '
-                      '${fmtDate(m.createdAt)}${m.isCompleted ? '' : ' · ${S.inProgress}'}',
+                  '${store.matchTitle(m)} · ${fmtDate(m.createdAt)}'
+                      '${m.isCompleted ? '' : ' · ${S.inProgress}'}',
                 ),
             ],
             onChanged: (v) => setState(() => _matchFilter = v),
@@ -155,15 +155,17 @@ class _ActiveMatchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final score = store.stateOf(match).score;
+    final displayedScore = store.scoreByVenue(match, score.us, score.them);
     return Card(
       margin: EdgeInsets.zero,
       color: Theme.of(context).colorScheme.primaryContainer,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: const Icon(Icons.sports_volleyball, size: 32),
-        title: Text('${S.activeMatch} · ${store.teamName(match)}'),
+        title: Text('${S.activeMatch} · ${store.matchTitle(match)}'),
         subtitle: Text(
-            '${S.vs(match.opponent)} · ${S.setN(match.currentSet.number)} · ${score.us}–${score.them}'),
+            '${S.setN(match.currentSet.number)} · '
+            '${displayedScore.home}–${displayedScore.away}'),
         trailing: FilledButton(onPressed: onTap, child: Text(S.resume)),
         onTap: onTap,
       ),

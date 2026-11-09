@@ -47,14 +47,18 @@ Future<Uint8List> buildMatchPdf(AppStore store, VolleyMatch m, {int? setNumber})
           null => S.matchCompleted,
         };
 
-  String setLabel(SetResult r) => [
-        '${S.setN(r.set.number)}: ${r.score.us}–${r.score.them}',
-        if (setDuration(m, r.set) case final d?) '(${fmtMinutes(d)})',
-      ].join(' ');
+  String setLabel(SetResult r) {
+    final score = store.scoreByVenue(m, r.score.us, r.score.them);
+    return [
+      '${S.setN(r.set.number)}: ${score.home}–${score.away}',
+      if (setDuration(m, r.set) case final d?) '(${fmtMinutes(d)})',
+    ].join(' ');
+  }
+  final displayedSets = store.scoreByVenue(m, sets.us, sets.them);
 
   final doc = pw.Document(
     theme: pw.ThemeData.withFont(base: regular, bold: bold),
-    title: '$teamName ${S.vs(m.opponent)}',
+    title: store.matchTitle(m),
     author: S.appTitle,
   );
 
@@ -81,7 +85,8 @@ Future<Uint8List> buildMatchPdf(AppStore store, VolleyMatch m, {int? setNumber})
             color: m.isCompleted ? _pdfColor(winner) : _muted,
           )),
       pw.SizedBox(height: 4),
-      pw.Text('$teamName  ${sets.us} – ${sets.them}  ${m.opponent}',
+      pw.Text('${store.homeTeamName(m)}  ${displayedSets.home} – '
+          '${displayedSets.away}  ${store.awayTeamName(m)}',
           style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: _ink)),
       pw.SizedBox(height: 2),
       pw.Text(
@@ -385,7 +390,8 @@ pw.Widget _table({
 String matchPdfFileName(AppStore store, VolleyMatch m, {int? setNumber}) {
   String clean(String s) => s.replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), '_');
   final scope = setNumber == null ? '' : '_set$setNumber';
-  return '${clean(store.teamName(m))}_vs_${clean(m.opponent)}_${fmtDate(m.createdAt)}$scope.pdf';
+  return '${clean(store.homeTeamName(m))}_vs_${clean(store.awayTeamName(m))}_'
+      '${fmtDate(m.createdAt)}$scope.pdf';
 }
 
 /// Opens the system share sheet (WhatsApp, email, files…) with the PDF attached.
@@ -393,11 +399,13 @@ Future<void> shareMatchPdf(AppStore store, VolleyMatch m, {int? setNumber, Rect?
   final bytes = await buildMatchPdf(store, m, setNumber: setNumber);
   final name = matchPdfFileName(store, m, setNumber: setNumber);
   final sets = setsWon(m);
+  final displayedSets = store.scoreByVenue(m, sets.us, sets.them);
   await SharePlus.instance.share(ShareParams(
     files: [XFile.fromData(bytes, mimeType: 'application/pdf', name: name)],
     fileNameOverrides: [name],
     text: [
-      '${store.teamName(m)} ${sets.us}–${sets.them} ${m.opponent}',
+      '${store.homeTeamName(m)} ${displayedSets.home}–${displayedSets.away} '
+          '${store.awayTeamName(m)}',
       if (setNumber != null) S.setN(setNumber),
     ].join(' · '),
     sharePositionOrigin: origin,
