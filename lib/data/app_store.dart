@@ -88,6 +88,77 @@ class AppStore extends ChangeNotifier {
     return _fromData(backend, await backend.load());
   }
 
+  bool isPlayerDisqualified(VolleyMatch m, String playerId) => m.events.any(
+    (e) =>
+        e.kind == EventKind.card &&
+        e.cardType == CardType.disqualification &&
+        e.playerIds.contains(playerId),
+  );
+
+  bool isPlayerExcluded(VolleyMatch m, String playerId, {int? setNumber}) => m.events.any(
+    (e) =>
+        e.kind == EventKind.card &&
+        e.playerIds.contains(playerId) &&
+        (e.cardType == CardType.disqualification ||
+            e.cardType == CardType.expulsion && (setNumber ?? m.currentSet.number) == e.setNumber),
+  );
+
+  /// Records a card and, when needed, its mandatory free substitution as one undoable action.
+  void recordCard(
+    VolleyMatch m, {
+    required CardType type,
+    required Side side,
+    bool playerTarget = false,
+    String? playerId,
+    String? replacementId,
+  }) {
+    if (!canRecord(m)) throw StateError('Set is closed');
+    final excludesPlayer = type == CardType.expulsion || type == CardType.disqualification;
+    if (excludesPlayer && side == Side.us && playerId == null) {
+      throw ArgumentError('A player must be selected for this sanction');
+    }
+    if (side == Side.them && playerId != null) {
+      throw ArgumentError('Opponent players are not tracked');
+    }
+    if (playerId != null) {
+      final team = teamOf(m);
+      if (team == null || !candidatesFor(team).any((p) => p.id == playerId)) {
+        throw ArgumentError('Player is not eligible for this match');
+      }
+      if (isPlayerExcluded(m, playerId)) throw StateError('Player is already excluded');
+    }
+
+    final rotation = stateOf(m).rotation;
+    final playerOnCourt = playerId != null && rotation.contains(playerId);
+    if (excludesPlayer && playerOnCourt && replacementId == null) {
+      throw ArgumentError('A replacement is required for a player on court');
+    }
+    if (replacementId != null) {
+      if (!playerOnCourt || !benchFor(m).any((p) => p.id == replacementId)) {
+        throw ArgumentError('Invalid disciplinary replacement');
+      }
+    }
+
+    final card = _addEvent(
+      m,
+      kind: EventKind.card,
+      pointWinnerOverride: type == CardType.red ? side.other : null,
+      cardType: type,
+      cardSide: side,
+      cardIsPlayer: playerTarget,
+      playerIds: playerId == null ? const [] : [playerId],
+    );
+    if (replacementId != null) {
+      _addEvent(
+        m,
+        kind: EventKind.substitution,
+        playerIds: [playerId!, replacementId],
+        disciplinarySubstitution: true,
+        disciplinaryCardEventId: card.id,
+      );
+    }
+  }
+
   /// The signed-in user's data. Anything recorded on this phone before signing in
   /// is copied into the account the first time the server is reachable.
   static Future<AppStore> openCloud(String uid, {String? email}) async {
@@ -101,7 +172,8 @@ class AppStore extends ChangeNotifier {
         try {
           final old = await load(local);
           store._importFrom(old, withSettings: backend.isNewAccount);
-          final uploaded = await FirestoreBackend.flush() &&
+          final uploaded =
+              await FirestoreBackend.flush() &&
               await backend.hasOnServer(
                 players: old.club.players.map((p) => p.id),
                 teams: old.club.teams.map((t) => t.id),
@@ -122,8 +194,8 @@ class AppStore extends ChangeNotifier {
     final club = data.club != null
         ? Club.fromJson(data.club!)
         : data.legacyTeam != null
-            ? Club.fromLegacyTeam(data.legacyTeam!)
-            : Club();
+        ? Club.fromLegacyTeam(data.legacyTeam!)
+        : Club();
     final matches = <VolleyMatch>[];
     for (final json in data.matches) {
       try {
@@ -135,9 +207,9 @@ class AppStore extends ChangeNotifier {
     matches.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     final s = data.settings;
     final store = AppStore._(backend, club, matches, accountEmail: accountEmail)
-      .._language =
-          AppLanguage.values.where((l) => l.name == s[SettingKeys.language]).firstOrNull
-      .._theme = AppThemeKind.values.where((t) => t.name == s[SettingKeys.theme]).firstOrNull ??
+      .._language = AppLanguage.values.where((l) => l.name == s[SettingKeys.language]).firstOrNull
+      .._theme =
+          AppThemeKind.values.where((t) => t.name == s[SettingKeys.theme]).firstOrNull ??
           AppThemeKind.classic
       .._onlineVoice = s[SettingKeys.onlineVoice] as bool? ?? false
       .._voiceEnabled = s[SettingKeys.voiceEnabled] as bool? ?? true
@@ -414,12 +486,14 @@ class AppStore extends ChangeNotifier {
       createdAt: DateTime.now(),
       isHome: isHome,
     );
-    m.sets.add(SetInfo(
-      number: 1,
-      startingLineup: List.unmodifiable(lineup),
-      firstServer: firstServer,
-      pointsToWin: m.pointsToWinForSet(1),
-    ));
+    m.sets.add(
+      SetInfo(
+        number: 1,
+        startingLineup: List.unmodifiable(lineup),
+        firstServer: firstServer,
+        pointsToWin: m.pointsToWinForSet(1),
+      ),
+    );
     matches.insert(0, m);
     _settings = settings;
     _backend.saveSetting(SettingKeys.matchDefaults, settings.toJson());
@@ -437,9 +511,7 @@ class AppStore extends ChangeNotifier {
     final allowed = team == null
         ? club.activePlayers.map((p) => p.id).toSet()
         : candidatesFor(team).map((p) => p.id).toSet();
-    if (lineup.length != size ||
-        lineup.toSet().length != size ||
-        !lineup.every(allowed.contains)) {
+    if (lineup.length != size || lineup.toSet().length != size || !lineup.every(allowed.contains)) {
       throw ArgumentError('Lineup must contain $size different eligible players');
     }
   }
@@ -447,11 +519,35 @@ class AppStore extends ChangeNotifier {
   bool canRecord(VolleyMatch m) => !m.isCompleted && !m.currentSet.completed;
 
   /// Winner of the current set once its target score and two-point lead are reached.
-  Side? currentSetWinner(VolleyMatch m) =>
-      setWinner(stateOf(m).score, m.currentSet.pointsToWin);
+  Side? currentSetWinner(VolleyMatch m) => setWinner(stateOf(m).score, m.currentSet.pointsToWin);
 
   /// Rallies can only be recorded while the current set is still undecided.
   bool canRecordRally(VolleyMatch m) => canRecord(m) && currentSetWinner(m) == null;
+
+  int timeoutsUsed(VolleyMatch m, Side side) => m.events
+      .where(
+        (e) =>
+            e.setNumber == m.currentSet.number &&
+            e.kind == EventKind.timeout &&
+            e.timeoutSide == side,
+      )
+      .length;
+
+  int timeoutsRemaining(VolleyMatch m, Side side) {
+    final remaining = 2 - timeoutsUsed(m, side);
+    return remaining < 0 ? 0 : remaining;
+  }
+
+  bool canRecordTimeout(VolleyMatch m, Side side) {
+    if (!canRecord(m) || timeoutsUsed(m, side) >= 2) return false;
+    final score = stateOf(m).score;
+    return !m.events.any(
+      (e) =>
+          e.setNumber == m.currentSet.number &&
+          e.kind == EventKind.timeout &&
+          e.scoreAfter == score,
+    );
+  }
 
   bool canSubstitute(VolleyMatch m) {
     if (!canRecordRally(m)) return false;
@@ -465,26 +561,39 @@ class AppStore extends ChangeNotifier {
     final onCourt = stateOf(m).rotation.toSet();
     final team = teamOf(m);
     final pool = team == null ? club.activePlayers : candidatesFor(team);
-    return pool.where((p) => !onCourt.contains(p.id)).toList();
+    return pool.where((p) => !onCourt.contains(p.id) && !isPlayerExcluded(m, p.id)).toList();
   }
 
-  void _addEvent(
+  MatchEvent _addEvent(
     VolleyMatch m, {
     required EventKind kind,
     PointType? type,
+    Side? timeoutSide,
+    Side? pointWinnerOverride,
+    CardType? cardType,
+    Side? cardSide,
+    bool cardIsPlayer = false,
     List<String> playerIds = const [],
     int? receptionRating,
+    bool disciplinarySubstitution = false,
+    String? disciplinaryCardEventId,
   }) {
     final before = stateOf(m);
-    final winner = type?.winner;
+    final winner = pointWinnerOverride ?? type?.winner;
     final after = winner == null ? before : before.applyPoint(winner);
-    m.events.add(MatchEvent(
+    final event = MatchEvent(
       id: newId(),
       matchId: m.id,
       setNumber: m.currentSet.number,
       kind: kind,
       pointWinner: winner,
       pointType: type,
+      timeoutSide: timeoutSide,
+      cardType: cardType,
+      cardSide: cardSide,
+      cardIsPlayer: cardIsPlayer,
+      disciplinarySubstitution: disciplinarySubstitution,
+      disciplinaryCardEventId: disciplinaryCardEventId,
       playerIds: List.unmodifiable(playerIds),
       receptionRating: receptionRating,
       rotation: before.rotation,
@@ -492,8 +601,10 @@ class AppStore extends ChangeNotifier {
       scoreBefore: before.score,
       scoreAfter: after.score,
       timestamp: DateTime.now(),
-    ));
+    );
+    m.events.add(event);
     _saveMatch(m);
+    return event;
   }
 
   void recordPoint(VolleyMatch m, PointType type, {List<String> playerIds = const []}) {
@@ -505,6 +616,11 @@ class AppStore extends ChangeNotifier {
       playerIds: playerIds,
       receptionRating: type == PointType.receptionError ? 0 : null,
     );
+  }
+
+  void recordTimeout(VolleyMatch m, Side side) {
+    if (!canRecordTimeout(m, side)) throw StateError('Timeout not possible now');
+    _addEvent(m, kind: EventKind.timeout, timeoutSide: side);
   }
 
   /// Rating 0 is an ace / unplayable reception and gives the opponent the point.
@@ -566,6 +682,11 @@ class AppStore extends ChangeNotifier {
       return null;
     }
     final e = m.events.removeLast();
+    if (e.disciplinaryCardEventId != null && m.events.lastOrNull?.id == e.disciplinaryCardEventId) {
+      final card = m.events.removeLast();
+      _saveMatch(m);
+      return card;
+    }
     _saveMatch(m);
     return e;
   }
@@ -587,13 +708,18 @@ class AppStore extends ChangeNotifier {
   void startNextSet(VolleyMatch m, {required List<String> lineup, required Side firstServer}) {
     if (!canStartNextSet(m)) return;
     _checkLineup(teamOf(m), lineup, m.settings.playersOnCourt);
+    if (lineup.any((id) => isPlayerDisqualified(m, id))) {
+      throw ArgumentError('A disqualified player cannot play another set');
+    }
     final n = m.sets.length + 1;
-    m.sets.add(SetInfo(
-      number: n,
-      startingLineup: List.unmodifiable(lineup),
-      firstServer: firstServer,
-      pointsToWin: m.pointsToWinForSet(n),
-    ));
+    m.sets.add(
+      SetInfo(
+        number: n,
+        startingLineup: List.unmodifiable(lineup),
+        firstServer: firstServer,
+        pointsToWin: m.pointsToWinForSet(n),
+      ),
+    );
     _saveMatch(m);
   }
 

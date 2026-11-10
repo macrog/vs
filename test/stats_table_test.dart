@@ -22,13 +22,15 @@ void main() {
       Player(id: 'a', name: 'Ana', number: 7),
       Player(id: 'b', name: 'Eva', number: 12),
     ];
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: PlayerStatsTable(players: players, report: StatsReport()),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: PlayerStatsTable(players: players, report: StatsReport()),
+          ),
         ),
       ),
-    ));
+    );
 
     await tester.drag(find.byType(SingleChildScrollView).last, const Offset(-2000, 0));
     await tester.pumpAndSettle();
@@ -59,16 +61,20 @@ void main() {
     store.recordPoint(m, PointType.attackKill, playerIds: [ids[4]]);
     final players = store.club.players.toList();
 
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: PlayerStatsTable(players: players, report: computeStats([m])),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: PlayerStatsTable(players: players, report: computeStats([m])),
+          ),
         ),
       ),
-    ));
+    );
 
     List<String> order() {
-      final tops = {for (final n in [1, 2, 3, 4, 5, 6]) n: tester.getTopLeft(find.text('#$n')).dy};
+      final tops = {
+        for (final n in [1, 2, 3, 4, 5, 6]) n: tester.getTopLeft(find.text('#$n')).dy,
+      };
       return (tops.keys.toList()..sort((a, b) => tops[a]!.compareTo(tops[b]!)))
           .map((n) => '#$n')
           .toList();
@@ -92,14 +98,11 @@ void main() {
     expect(order(), ['#6', '#5', '#4', '#3', '#2', '#1']);
   });
 
-  testWidgets('other-error columns come last and show share of team errors',
-      (tester) async {
+  testWidgets('other-error columns come last and show share of team errors', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final store = await AppStore.load();
     final team = store.addTeam(name: 'Lions');
-    final players = [
-      for (var i = 1; i <= 6; i++) store.addPlayer(name: 'P$i', number: i),
-    ];
+    final players = [for (var i = 1; i <= 6; i++) store.addPlayer(name: 'P$i', number: i)];
     for (final player in players) {
       store.setTeamPlayer(team, player, member: true);
     }
@@ -119,45 +122,51 @@ void main() {
       store.recordPoint(match, PointType.otherError, playerIds: [players[1].id]);
     }
 
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: PlayerStatsTable(players: players, report: computeStats([match])),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: PlayerStatsTable(players: players, report: computeStats([match])),
+          ),
         ),
       ),
-    ));
+    );
 
     final numberTable = tester.widgetList<DataTable>(find.byType(DataTable)).last;
-    final labels = [
-      for (final column in numberTable.columns)
-        (column.label as Text).data,
-    ];
+    final labels = [for (final column in numberTable.columns) (column.label as Text).data];
     final receptionColumn = labels.indexOf(S.colRec);
     final errorColumn = labels.indexOf(S.colRE);
+    final qualityColumn = labels.indexOf(S.colQ);
+    final rcsColumn = labels.indexOf(S.colRcs);
     final otherErrorColumn = labels.indexOf(S.colOE);
     final otherErrorPctColumn = labels.indexOf(S.colOEPct);
     final playerWith8ErrorsRow = players.indexWhere((player) => player.id == players[0].id);
     final zeroErrorRow = players.indexWhere((player) => player.id == players[2].id);
     final receiverRow = players.indexWhere((player) => player.id == receiverId);
     expect(errorColumn, receptionColumn + 1);
+    expect(rcsColumn, qualityColumn + 1);
+    expect(otherErrorColumn, rcsColumn + 1);
     expect(otherErrorColumn, numberTable.columns.length - 3);
     expect(otherErrorPctColumn, numberTable.columns.length - 2);
     expect(labels.last, S.colInv);
-    expect((numberTable.rows[playerWith8ErrorsRow].cells[otherErrorColumn].child as Text).data, '8');
-    expect((numberTable.rows[playerWith8ErrorsRow].cells[otherErrorPctColumn].child as Text).data,
-        '25.0%');
+    expect(
+      (numberTable.rows[playerWith8ErrorsRow].cells[otherErrorColumn].child as Text).data,
+      '8',
+    );
+    expect(
+      (numberTable.rows[playerWith8ErrorsRow].cells[otherErrorPctColumn].child as Text).data,
+      '25.0%',
+    );
     expect((numberTable.rows[receiverRow].cells[errorColumn].child as Text).data, '1');
+    expect((numberTable.rows[receiverRow].cells[rcsColumn].child as Text).data, '0.00');
     expect((numberTable.rows[zeroErrorRow].cells[otherErrorColumn].child as Text).data, '0');
   });
 
-  testWidgets('player table shows involvement by recorded rally participation',
-      (tester) async {
+  testWidgets('player table shows involvement by recorded rally participation', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final store = await AppStore.load();
     final team = store.addTeam(name: 'Lions');
-    final players = [
-      for (var i = 1; i <= 7; i++) store.addPlayer(name: 'P$i', number: i),
-    ];
+    final players = [for (var i = 1; i <= 7; i++) store.addPlayer(name: 'P$i', number: i)];
     for (final player in players) {
       store.setTeamPlayer(team, player, member: true);
     }
@@ -174,13 +183,15 @@ void main() {
     store.substitute(match, outId: replaced, inId: substitute);
     store.recordPoint(match, PointType.unknownWon);
 
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: PlayerStatsTable(players: players, report: computeStats([match])),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: PlayerStatsTable(players: players, report: computeStats([match])),
+          ),
         ),
       ),
-    ));
+    );
 
     final table = tester.widgetList<DataTable>(find.byType(DataTable)).last;
     final labels = [for (final column in table.columns) (column.label as Text).data];
@@ -211,12 +222,57 @@ void main() {
         else
           (winner: Side.them, score: Score(us, ++them), rotation: 1, p1: 'a'),
     ];
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: PointHistory(points: points, teamName: 'Lions', opponent: 'Rivals'),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PointHistory(
+            points: points,
+            timeouts: [
+              (side: Side.us, score: const Score(0, 0)),
+              (side: Side.them, score: const Score(1, 0)),
+            ],
+            cards: [
+              (type: CardType.yellow, side: Side.us, score: const Score(1, 0)),
+              (type: CardType.red, side: Side.them, score: const Score(1, 0)),
+              (type: CardType.expulsion, side: Side.us, score: const Score(1, 0)),
+              (type: CardType.disqualification, side: Side.them, score: const Score(1, 0)),
+            ],
+            teamName: 'Lions',
+            opponent: 'Rivals',
+          ),
+        ),
       ),
-    ));
+    );
 
+    expect(find.byIcon(Icons.access_time), findsNWidgets(2));
+    expect(find.text('T'), findsNothing);
+    expect(find.text('R'), findsNothing);
+    expect(find.text(S.timeouts), findsNothing);
+    expect(find.text(S.cardMarkers), findsNothing);
+    final timeoutIcons = find.byIcon(Icons.access_time);
+    expect(tester.widget<Icon>(timeoutIcons.first).size, 16);
+    expect(
+      tester.getCenter(timeoutIcons.first).dy,
+      closeTo(tester.getCenter(find.text('Lions')).dy, 0.1),
+    );
+    expect(
+      tester.getCenter(timeoutIcons.last).dy,
+      closeTo(tester.getCenter(find.text('Rivals')).dy, 0.1),
+    );
+    for (final card in ['Yellow card', 'Red card', 'Expulsion', 'Disqualification']) {
+      expect(
+        find.byTooltip(
+          '$card: ${card == 'Yellow card' || card == 'Expulsion' ? 'Lions' : 'Rivals'}',
+        ),
+        findsOneWidget,
+      );
+    }
+    for (final card in ['Expulsion: Lions', 'Disqualification: Rivals']) {
+      expect(
+        find.descendant(of: find.byTooltip(card), matching: find.byType(Container)),
+        findsNWidgets(2),
+      );
+    }
     // One line: every running score appears exactly once per side.
     expect(find.text('1'), findsNWidgets(2));
     expect(find.text('23').hitTestable(), findsNothing);

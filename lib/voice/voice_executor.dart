@@ -35,12 +35,8 @@ class PickSubstitution extends VoiceFollowUp {
 
 /// What happened to one spoken command, worded for the user.
 class VoiceOutcome {
-  const VoiceOutcome.done(this.message)
-      : ok = true,
-        followUp = null;
-  const VoiceOutcome.failed(this.message)
-      : ok = false,
-        followUp = null;
+  const VoiceOutcome.done(this.message) : ok = true, followUp = null;
+  const VoiceOutcome.failed(this.message) : ok = false, followUp = null;
 
   /// Not recorded yet: [followUp] says what to ask; [message] is shown if
   /// the user dismisses it.
@@ -53,9 +49,9 @@ class VoiceOutcome {
 
 /// Numbers the recogniser confuses: "thirteen" / "thirty", "diecisiete" / "setenta".
 Set<int> _soundAlikeNumbers(int n) => {
-      if (n >= 13 && n <= 19) (n - 10) * 10,
-      if (n >= 30 && n <= 90 && n % 10 == 0) n ~/ 10 + 10,
-    };
+  if (n >= 13 && n <= 19) (n - 10) * 10,
+  if (n >= 30 && n <= 90 && n % 10 == 0) n ~/ 10 + 10,
+};
 
 /// Applies [command] to the live match with the same rules as the buttons.
 VoiceOutcome runVoiceCommand(AppStore store, VolleyMatch m, VoiceCommand command) {
@@ -73,7 +69,9 @@ VoiceOutcome runVoiceCommand(AppStore store, VolleyMatch m, VoiceCommand command
     return candidates.length == 1 ? candidates.single : null;
   }
 
-  VoiceOutcome recorded() => VoiceOutcome.done(describeEvent(m.events.last, club));
+  VoiceOutcome recorded() => VoiceOutcome.done(
+    describeEvent(m.events.last, club, teamName: store.teamName(m), opponent: m.opponent),
+  );
   VoiceOutcome ask(VoiceFollowUp f) => VoiceOutcome.ask(S.voiceNotRecorded(command.heard), f);
   VoiceOutcome notUnderstood() => VoiceOutcome.failed(S.voiceNotUnderstood(command.heard));
 
@@ -100,11 +98,12 @@ VoiceOutcome runVoiceCommand(AppStore store, VolleyMatch m, VoiceCommand command
         VoicePoint.kill => opponent ? PointType.oppAttackKill : PointType.attackKill,
         VoicePoint.block => opponent ? PointType.oppBlockPoint : PointType.blockPoint,
         VoicePoint.fault => opponent ? PointType.oppOtherError : PointType.otherError,
-        VoicePoint.error => opponent
-            ? PointType.oppAttackError
-            : st.canRecordReception
-                ? PointType.receptionError
-                : PointType.attackError,
+        VoicePoint.error =>
+          opponent
+              ? PointType.oppAttackError
+              : st.canRecordReception
+              ? PointType.receptionError
+              : PointType.attackError,
         VoicePoint.ace => usServe ? PointType.serviceAce : PointType.oppServiceAce,
         VoicePoint.serveError => usServe ? PointType.serviceError : PointType.oppServiceError,
         VoicePoint.blockOut => PointType.blockOut,
@@ -148,7 +147,11 @@ VoiceOutcome runVoiceCommand(AppStore store, VolleyMatch m, VoiceCommand command
     case UndoCommand():
       if (!store.canUndo(m)) return VoiceOutcome.failed(S.voiceNothingToUndo);
       final e = store.undo(m);
-      return VoiceOutcome.done(e == null ? S.setReopened : S.undone(describeEvent(e, club)));
+      return VoiceOutcome.done(
+        e == null
+            ? S.setReopened
+            : S.undone(describeEvent(e, club, teamName: store.teamName(m), opponent: m.opponent)),
+      );
     case EndSetCommand():
       if (store.currentSetWinner(m) == null) return VoiceOutcome.failed(S.voiceSetNotWon);
       store.endSet(m);

@@ -34,30 +34,29 @@ class MatchSettings {
     int? pointsPerSet,
     int? pointsLastSet,
     int? maxSubsPerSet,
-  }) =>
-      MatchSettings(
-        setsToWin: setsToWin ?? this.setsToWin,
-        playersOnCourt: playersOnCourt ?? this.playersOnCourt,
-        pointsPerSet: pointsPerSet ?? this.pointsPerSet,
-        pointsLastSet: pointsLastSet ?? this.pointsLastSet,
-        maxSubsPerSet: maxSubsPerSet ?? this.maxSubsPerSet,
-      );
+  }) => MatchSettings(
+    setsToWin: setsToWin ?? this.setsToWin,
+    playersOnCourt: playersOnCourt ?? this.playersOnCourt,
+    pointsPerSet: pointsPerSet ?? this.pointsPerSet,
+    pointsLastSet: pointsLastSet ?? this.pointsLastSet,
+    maxSubsPerSet: maxSubsPerSet ?? this.maxSubsPerSet,
+  );
 
   Map<String, dynamic> toJson() => {
-        'setsToWin': setsToWin,
-        'playersOnCourt': playersOnCourt,
-        'pointsPerSet': pointsPerSet,
-        'pointsLastSet': pointsLastSet,
-        'maxSubsPerSet': maxSubsPerSet,
-      };
+    'setsToWin': setsToWin,
+    'playersOnCourt': playersOnCourt,
+    'pointsPerSet': pointsPerSet,
+    'pointsLastSet': pointsLastSet,
+    'maxSubsPerSet': maxSubsPerSet,
+  };
 
   factory MatchSettings.fromJson(Map<String, dynamic> j) => MatchSettings(
-        setsToWin: j['setsToWin'] as int? ?? 3,
-        playersOnCourt: j['playersOnCourt'] as int? ?? 6,
-        pointsPerSet: j['pointsPerSet'] as int? ?? 25,
-        pointsLastSet: j['pointsLastSet'] as int? ?? 15,
-        maxSubsPerSet: j['maxSubsPerSet'] as int? ?? 6,
-      );
+    setsToWin: j['setsToWin'] as int? ?? 3,
+    playersOnCourt: j['playersOnCourt'] as int? ?? 6,
+    pointsPerSet: j['pointsPerSet'] as int? ?? 25,
+    pointsLastSet: j['pointsLastSet'] as int? ?? 15,
+    maxSubsPerSet: j['maxSubsPerSet'] as int? ?? 6,
+  );
 }
 
 class SetInfo {
@@ -82,22 +81,22 @@ class SetInfo {
   DateTime? endedAt;
 
   Map<String, dynamic> toJson() => {
-        'number': number,
-        'startingLineup': startingLineup,
-        'firstServer': firstServer.name,
-        'pointsToWin': pointsToWin,
-        'completed': completed,
-        'endedAt': endedAt?.toIso8601String(),
-      };
+    'number': number,
+    'startingLineup': startingLineup,
+    'firstServer': firstServer.name,
+    'pointsToWin': pointsToWin,
+    'completed': completed,
+    'endedAt': endedAt?.toIso8601String(),
+  };
 
   factory SetInfo.fromJson(Map<String, dynamic> j) => SetInfo(
-        number: j['number'] as int,
-        startingLineup: List<String>.unmodifiable(j['startingLineup'] as List),
-        firstServer: Side.values.byName(j['firstServer'] as String),
-        pointsToWin: j['pointsToWin'] as int,
-        completed: j['completed'] as bool,
-        endedAt: j['endedAt'] == null ? null : DateTime.parse(j['endedAt'] as String),
-      );
+    number: j['number'] as int,
+    startingLineup: List<String>.unmodifiable(j['startingLineup'] as List),
+    firstServer: Side.values.byName(j['firstServer'] as String),
+    pointsToWin: j['pointsToWin'] as int,
+    completed: j['completed'] as bool,
+    endedAt: j['endedAt'] == null ? null : DateTime.parse(j['endedAt'] as String),
+  );
 }
 
 class VolleyMatch {
@@ -112,8 +111,8 @@ class VolleyMatch {
     this.completedAt,
     List<SetInfo>? sets,
     List<MatchEvent>? events,
-  })  : sets = sets ?? [],
-        events = events ?? [];
+  }) : sets = sets ?? [],
+       events = events ?? [];
 
   final String id;
 
@@ -133,55 +132,50 @@ class VolleyMatch {
   SetInfo get currentSet => sets.last;
   int get maxSets => settings.maxSets;
 
-  int pointsToWinForSet(int number) => maxSets > 1 && number == maxSets
-      ? settings.pointsLastSet
-      : settings.pointsPerSet;
+  int pointsToWinForSet(int number) =>
+      maxSets > 1 && number == maxSets ? settings.pointsLastSet : settings.pointsPerSet;
 
-  Iterable<MatchEvent> eventsForSet(int number) =>
-      events.where((e) => e.setNumber == number);
+  Iterable<MatchEvent> eventsForSet(int number) => events.where((e) => e.setNumber == number);
 
   /// Everyone who was on court in the given set (or the whole match).
   Set<String> participantIds([int? setNumber]) => {
-        for (final s in sets)
-          if (setNumber == null || s.number == setNumber) ...s.startingLineup,
-        for (final e in events)
-          if (e.kind == EventKind.substitution &&
-              (setNumber == null || e.setNumber == setNumber))
-            e.playerIds.last,
-      };
+    for (final s in sets)
+      if (setNumber == null || s.number == setNumber) ...s.startingLineup,
+    for (final e in events)
+      if (setNumber == null || e.setNumber == setNumber) ...[
+        if (e.kind == EventKind.substitution) e.playerIds.last,
+        if (e.kind == EventKind.card) ...e.playerIds,
+      ],
+  };
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'teamId': teamId,
-        'opponent': opponent,
-        'isHome': isHome,
-        'settings': settings.toJson(),
-        'status': status.name,
-        'createdAt': createdAt.toIso8601String(),
-        'completedAt': completedAt?.toIso8601String(),
-        'sets': sets.map((s) => s.toJson()).toList(),
-        'events': events.map((e) => e.toJson()).toList(),
-      };
+    'id': id,
+    'teamId': teamId,
+    'opponent': opponent,
+    'isHome': isHome,
+    'settings': settings.toJson(),
+    'status': status.name,
+    'createdAt': createdAt.toIso8601String(),
+    'completedAt': completedAt?.toIso8601String(),
+    'sets': sets.map((s) => s.toJson()).toList(),
+    'events': events.map((e) => e.toJson()).toList(),
+  };
 
   factory VolleyMatch.fromJson(Map<String, dynamic> j) => VolleyMatch(
-        id: j['id'] as String,
-        teamId: j['teamId'] as String? ?? '',
-        opponent: j['opponent'] as String,
-        isHome: j['isHome'] as bool? ?? true,
-        // Matches saved before settings existed only stored setsToWin.
-        settings: j['settings'] == null
-            ? MatchSettings(setsToWin: j['setsToWin'] as int? ?? 3)
-            : MatchSettings.fromJson(j['settings'] as Map<String, dynamic>),
-        status: MatchStatus.values.byName(j['status'] as String),
-        createdAt: DateTime.parse(j['createdAt'] as String),
-        completedAt: j['completedAt'] == null
-            ? null
-            : DateTime.parse(j['completedAt'] as String),
-        sets: (j['sets'] as List)
-            .map((s) => SetInfo.fromJson(s as Map<String, dynamic>))
-            .toList(),
-        events: (j['events'] as List)
-            .map((e) => MatchEvent.fromJson(e as Map<String, dynamic>))
-            .toList(),
-      );
+    id: j['id'] as String,
+    teamId: j['teamId'] as String? ?? '',
+    opponent: j['opponent'] as String,
+    isHome: j['isHome'] as bool? ?? true,
+    // Matches saved before settings existed only stored setsToWin.
+    settings: j['settings'] == null
+        ? MatchSettings(setsToWin: j['setsToWin'] as int? ?? 3)
+        : MatchSettings.fromJson(j['settings'] as Map<String, dynamic>),
+    status: MatchStatus.values.byName(j['status'] as String),
+    createdAt: DateTime.parse(j['createdAt'] as String),
+    completedAt: j['completedAt'] == null ? null : DateTime.parse(j['completedAt'] as String),
+    sets: (j['sets'] as List).map((s) => SetInfo.fromJson(s as Map<String, dynamic>)).toList(),
+    events: (j['events'] as List)
+        .map((e) => MatchEvent.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
 }

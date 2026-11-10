@@ -12,6 +12,7 @@ import '../logic/match_engine.dart';
 import '../logic/stats.dart';
 import '../models/enums.dart';
 import '../models/match.dart';
+import '../models/match_event.dart';
 import '../ui/theme.dart';
 import '../ui/widgets/stats_widgets.dart' show teamStatItems;
 
@@ -22,6 +23,61 @@ const _tile = PdfColor.fromInt(0xFFF3EDF7);
 
 /// PDFs always use the standard palette, whatever theme is active in the app.
 PdfColor _pdfColor(Side? side) => PdfColor.fromInt(StatColors.standard.side(side).toARGB32());
+
+pw.Widget _pdfCardMarker(CardType type, Side side) {
+  const yellow = PdfColor.fromInt(0xFFD59A00);
+  const red = PdfColor.fromInt(0xFFC62828);
+  final cardColors = switch (type) {
+    CardType.yellow => [yellow],
+    CardType.red => [red],
+    CardType.expulsion || CardType.disqualification => [yellow, red],
+  };
+  return pw.Row(
+    mainAxisSize: pw.MainAxisSize.min,
+    children: [
+      for (final (i, color) in cardColors.indexed)
+        pw.Container(
+          width: 6,
+          height: 9,
+          margin: pw.EdgeInsets.only(right: type == CardType.expulsion && i == 0 ? 1.5 : 0),
+          decoration: pw.BoxDecoration(
+            color: color,
+            border: type == CardType.disqualification
+                ? pw.Border.all(color: _pdfColor(side), width: 0.3)
+                : null,
+            borderRadius: const pw.BorderRadius.all(pw.Radius.circular(0.5)),
+          ),
+        ),
+    ],
+  );
+}
+
+pw.Widget _pdfTimeoutMarker(Side side) => pw.SizedBox(
+  width: 10,
+  height: 10,
+  child: pw.Stack(
+    children: [
+      pw.Container(
+        width: 10,
+        height: 10,
+        decoration: pw.BoxDecoration(
+          shape: pw.BoxShape.circle,
+          border: pw.Border.all(color: _pdfColor(side), width: 0.8),
+        ),
+      ),
+      pw.Positioned(
+        left: 4.6,
+        top: 2,
+        child: pw.Container(width: 0.8, height: 3.2, color: _pdfColor(side)),
+      ),
+      pw.Positioned(
+        left: 4.6,
+        top: 5,
+        child: pw.Container(width: 3.1, height: 0.8, color: _pdfColor(side)),
+      ),
+    ],
+  ),
+);
 
 /// Statistics of the whole match, or only of set [setNumber], as an A4 PDF.
 Future<Uint8List> buildMatchPdf(AppStore store, VolleyMatch m, {int? setNumber}) async {
@@ -54,6 +110,7 @@ Future<Uint8List> buildMatchPdf(AppStore store, VolleyMatch m, {int? setNumber})
       if (setDuration(m, r.set) case final d?) '(${fmtMinutes(d)})',
     ].join(' ');
   }
+
   final displayedSets = store.scoreByVenue(m, sets.us, sets.them);
 
   final doc = pw.Document(
@@ -62,215 +119,285 @@ Future<Uint8List> buildMatchPdf(AppStore store, VolleyMatch m, {int? setNumber})
     author: S.appTitle,
   );
 
-  doc.addPage(pw.MultiPage(
-    pageFormat: PdfPageFormat.a4,
-    margin: const pw.EdgeInsets.all(32),
-    footer: (context) => pw.Padding(
-      padding: const pw.EdgeInsets.only(top: 12),
-      child: pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        children: [
-          pw.Text('${S.appTitle} · ${fmtDate(DateTime.now())}',
-              style: const pw.TextStyle(fontSize: 8, color: _muted)),
-          pw.Text(S.pageOf(context.pageNumber, context.pagesCount),
-              style: const pw.TextStyle(fontSize: 8, color: _muted)),
-        ],
+  doc.addPage(
+    pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(32),
+      footer: (context) => pw.Padding(
+        padding: const pw.EdgeInsets.only(top: 12),
+        child: pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: [
+            pw.Text(
+              '${S.appTitle} · ${fmtDate(DateTime.now())}',
+              style: const pw.TextStyle(fontSize: 8, color: _muted),
+            ),
+            pw.Text(
+              S.pageOf(context.pageNumber, context.pagesCount),
+              style: const pw.TextStyle(fontSize: 8, color: _muted),
+            ),
+          ],
+        ),
       ),
-    ),
-    build: (context) => [
-      pw.Text('$status · ${fmtDate(m.createdAt)}',
+      build: (context) => [
+        pw.Text(
+          '$status · ${fmtDate(m.createdAt)}',
           style: pw.TextStyle(
             fontSize: 10,
             fontWeight: pw.FontWeight.bold,
             color: m.isCompleted ? _pdfColor(winner) : _muted,
-          )),
-      pw.SizedBox(height: 4),
-      pw.Text('${store.homeTeamName(m)}  ${displayedSets.home} – '
+          ),
+        ),
+        pw.SizedBox(height: 4),
+        pw.Text(
+          '${store.homeTeamName(m)}  ${displayedSets.home} – '
           '${displayedSets.away}  ${store.awayTeamName(m)}',
-          style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: _ink)),
-      pw.SizedBox(height: 2),
-      pw.Text(
-        S.rulesSummary(s.setsToWin, s.playersOnCourt, s.pointsPerSet, s.pointsLastSet,
-            s.maxSubsPerSet),
-        style: const pw.TextStyle(fontSize: 9, color: _muted),
-      ),
-      pw.SizedBox(height: 6),
-      pw.Text(results.map(setLabel).join('   ·   '),
-          style: const pw.TextStyle(fontSize: 10, color: _ink)),
-      pw.SizedBox(height: 18),
-      pw.Text(selected == null ? S.wholeMatch : setLabel(selected),
+          style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: _ink),
+        ),
+        pw.SizedBox(height: 2),
+        pw.Text(
+          S.rulesSummary(
+            s.setsToWin,
+            s.playersOnCourt,
+            s.pointsPerSet,
+            s.pointsLastSet,
+            s.maxSubsPerSet,
+          ),
+          style: const pw.TextStyle(fontSize: 9, color: _muted),
+        ),
+        pw.SizedBox(height: 6),
+        pw.Text(
+          results.map(setLabel).join('   ·   '),
+          style: const pw.TextStyle(fontSize: 10, color: _ink),
+        ),
+        pw.SizedBox(height: 18),
+        pw.Text(
+          selected == null ? S.wholeMatch : setLabel(selected),
           style: pw.TextStyle(
             fontSize: 15,
             fontWeight: pw.FontWeight.bold,
             color: selected == null ? _ink : _pdfColor(selected.winner),
-          )),
-      _section(S.teamStats),
-      _statGrid([
-        if (selected != null) (S.setDuration, fmtMinutes(setDuration(m, selected.set))),
-        ...teamStatItems(report.team, includeMatches: false),
-        (S.substitutions, '${report.team.substitutions}'),
-      ]),
-      _section(S.pointsGivenTitle),
-      _statGrid([
-        (S.totalFreePoints, '${report.team.pointsGiven}'),
-        (S.serviceErrors, '${report.team.serviceErrors}'),
-        (S.attackErrors, '${report.team.attackErrors}'),
-        (S.receptionErrors, '${report.team.receptionErrors}'),
-        (S.otherErrors, '${report.team.otherErrors}'),
-      ]),
-      _section(S.pointsReceivedTitle),
-      _statGrid([
-        (S.totalFreePoints, '${report.team.pointsReceived}'),
-        (S.serviceErrors, '${report.team.oppServiceErrors}'),
-        (S.attackErrors, '${report.team.oppAttackErrors}'),
-        (S.otherErrors, '${report.team.oppOtherErrors}'),
-      ]),
-      if (selected == null && results.length > 1) ...[
-        _section(S.bySet),
-        // One table per set so its point history can sit right under its row.
-        for (final (i, r) in results.indexed) ...[
-          _table(
-            headers: [S.colSet, S.colScore, S.colTime, S.colK, S.colB, S.colA, S.colSE, S.colRE,
-              S.colPos, S.colAvg],
-            showHeaders: i == 0,
-            equalColumns: true,
-            rows: [
-              () {
-                final t = computeStats([m], setNumber: r.set.number).team;
-                return [
-                  '${r.set.number}',
-                  '${r.score.us}–${r.score.them}',
-                  fmtMinutes(setDuration(m, r.set)),
-                  '${t.kills}',
-                  '${t.blocks}',
-                  '${t.aces}',
-                  '${t.serviceErrors}',
-                  '${t.receptionErrors}',
-                  fmtPct(t.reception.positivePct),
-                  fmtAvg(t.reception.average),
-                ];
-              }(),
-            ],
-            textColumns: 2,
-          ),
-          _pointStrip(pointHistory(m, r.set), teamName, m.opponent),
-        ],
-      ],
-      _section(S.playerStats),
-      _table(
-        headers: [S.colPlayer, S.colPts, S.colK, S.colAtt, S.colAE, S.colKPct, S.colB, S.colSrv,
-          S.colA, S.colSE, S.colEff, S.colRec, S.colRE, S.colPerf, S.colPos, S.colAvg, S.colQ,
-          S.colOE, S.colOEPct, S.colInv],
-        rows: [
-          for (final p in players)
-            () {
-              final ps = report.player(p.id);
-              final r = ps.reception;
-              return [
-                p.label,
-                '${ps.points}',
-                '${ps.kills}',
-                '${ps.attacks}',
-                '${ps.attackErrors}',
-                fmtPct(ps.killPct),
-                '${ps.blocks}',
-                '${ps.serves}',
-                '${ps.aces}',
-                '${ps.serviceErrors}',
-                fmtPct(ps.serveEfficiencyPct),
-                '${r.total}',
-                '${ps.receptionErrors}',
-                fmtPct(r.perfectPct),
-                fmtPct(r.positivePct),
-                fmtAvg(r.average),
-                fmtPct(r.qualityPct),
-                '${ps.otherErrors}',
-                fmtPct(report.team.otherErrors == 0
-                    ? null
-                    : ps.otherErrors * 100 / report.team.otherErrors),
-                fmtPct(ps.involvementPct(report.team.totalRallies)),
-              ];
-            }(),
-        ],
-        textColumns: 1,
-        fontSize: 8,
-        textStyleBuilder: (col, _, row) {
-          if (col != 10 || row == 0) return null;
-          final v = report.player(players[row - 1].id).serveEfficiencyPct;
-          if (v == null || v == 0) return null;
-          return pw.TextStyle(
-            fontSize: 8,
-            fontWeight: pw.FontWeight.bold,
-            color: _pdfColor(v > 0 ? Side.us : Side.them),
-          );
-        },
-      ),
-      pw.SizedBox(height: 6),
-      for (final (col, meaning) in S.statsLegend)
-        pw.Padding(
-          padding: const pw.EdgeInsets.only(bottom: 1),
-          child: pw.RichText(
-            text: pw.TextSpan(
-              style: const pw.TextStyle(fontSize: 7, color: _muted),
-              children: [
-                pw.TextSpan(text: col, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                pw.TextSpan(text: '  $meaning'),
-              ],
-            ),
           ),
         ),
-    ],
-  ));
+        _section(S.teamStats),
+        _statGrid([
+          if (selected != null) (S.setDuration, fmtMinutes(setDuration(m, selected.set))),
+          ...teamStatItems(report.team, includeMatches: false),
+          (S.substitutions, '${report.team.substitutions}'),
+        ]),
+        _section(S.pointsGivenTitle),
+        _statGrid([
+          (S.totalFreePoints, '${report.team.pointsGiven}'),
+          (S.serviceErrors, '${report.team.serviceErrors}'),
+          (S.attackErrors, '${report.team.attackErrors}'),
+          (S.receptionErrors, '${report.team.receptionErrors}'),
+          (S.otherErrors, '${report.team.otherErrors}'),
+        ]),
+        _section(S.pointsReceivedTitle),
+        _statGrid([
+          (S.totalFreePoints, '${report.team.pointsReceived}'),
+          (S.serviceErrors, '${report.team.oppServiceErrors}'),
+          (S.attackErrors, '${report.team.oppAttackErrors}'),
+          (S.otherErrors, '${report.team.oppOtherErrors}'),
+        ]),
+        if (selected == null && results.length > 1) ...[
+          _section(S.bySet),
+          // One table per set so its point history can sit right under its row.
+          for (final (i, r) in results.indexed) ...[
+            _table(
+              headers: [
+                S.colSet,
+                S.colScore,
+                S.colTime,
+                S.colK,
+                S.colB,
+                S.colA,
+                S.colSE,
+                S.colRE,
+                S.colPos,
+                S.colAvg,
+              ],
+              showHeaders: i == 0,
+              equalColumns: true,
+              rows: [
+                () {
+                  final t = computeStats([m], setNumber: r.set.number).team;
+                  return [
+                    '${r.set.number}',
+                    '${r.score.us}–${r.score.them}',
+                    fmtMinutes(setDuration(m, r.set)),
+                    '${t.kills}',
+                    '${t.blocks}',
+                    '${t.aces}',
+                    '${t.serviceErrors}',
+                    '${t.receptionErrors}',
+                    fmtPct(t.reception.positivePct),
+                    fmtAvg(t.reception.average),
+                  ];
+                }(),
+              ],
+              textColumns: 2,
+            ),
+            _pointStrip(
+              pointHistory(m, r.set),
+              timeoutHistory(m, r.set),
+              cardHistory(m, r.set),
+              teamName,
+              m.opponent,
+            ),
+          ],
+        ],
+        _section(S.playerStats),
+        _table(
+          headers: [
+            S.colPlayer,
+            S.colPts,
+            S.colK,
+            S.colAtt,
+            S.colAE,
+            S.colKPct,
+            S.colB,
+            S.colSrv,
+            S.colA,
+            S.colSE,
+            S.colEff,
+            S.colRec,
+            S.colRE,
+            S.colPerf,
+            S.colPos,
+            S.colAvg,
+            S.colQ,
+            S.colRcs,
+            S.colOE,
+            S.colOEPct,
+            S.colInv,
+          ],
+          rows: [
+            for (final p in players)
+              () {
+                final ps = report.player(p.id);
+                final r = ps.reception;
+                return [
+                  p.label,
+                  '${ps.points}',
+                  '${ps.kills}',
+                  '${ps.attacks}',
+                  '${ps.attackErrors}',
+                  fmtPct(ps.killPct),
+                  '${ps.blocks}',
+                  '${ps.serves}',
+                  '${ps.aces}',
+                  '${ps.serviceErrors}',
+                  fmtPct(ps.serveEfficiencyPct),
+                  '${r.total}',
+                  '${ps.receptionErrors}',
+                  fmtPct(r.perfectPct),
+                  fmtPct(r.positivePct),
+                  fmtAvg(r.average),
+                  fmtPct(r.qualityPct),
+                  fmtAvg(r.contributionScore),
+                  '${ps.otherErrors}',
+                  fmtPct(
+                    report.team.otherErrors == 0
+                        ? null
+                        : ps.otherErrors * 100 / report.team.otherErrors,
+                  ),
+                  fmtPct(ps.involvementPct(report.team.totalRallies)),
+                ];
+              }(),
+          ],
+          textColumns: 1,
+          fontSize: 8,
+          textStyleBuilder: (col, _, row) {
+            if (col != 10 || row == 0) return null;
+            final v = report.player(players[row - 1].id).serveEfficiencyPct;
+            if (v == null || v == 0) return null;
+            return pw.TextStyle(
+              fontSize: 8,
+              fontWeight: pw.FontWeight.bold,
+              color: _pdfColor(v > 0 ? Side.us : Side.them),
+            );
+          },
+        ),
+        pw.SizedBox(height: 6),
+        for (final (col, meaning) in S.statsLegend)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(bottom: 1),
+            child: pw.RichText(
+              text: pw.TextSpan(
+                style: const pw.TextStyle(fontSize: 7, color: _muted),
+                children: [
+                  pw.TextSpan(
+                    text: col,
+                    style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                  ),
+                  pw.TextSpan(text: '  $meaning'),
+                ],
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 
   return doc.save();
 }
 
 pw.Widget _section(String title) => pw.Padding(
-      padding: const pw.EdgeInsets.only(top: 16, bottom: 6),
-      child: pw.Text(title,
-          style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: _ink)),
-    );
+  padding: const pw.EdgeInsets.only(top: 16, bottom: 6),
+  child: pw.Text(
+    title,
+    style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: _ink),
+  ),
+);
 
 /// Mirrors the app's stat cards: bold value over a small caption, four per row.
 pw.Widget _statGrid(List<(String, String)> items) => pw.LayoutBuilder(
-      builder: (context, constraints) {
-        final width = (constraints!.maxWidth - 3 * 6) / 4;
-        return pw.Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final (label, value) in items)
-              pw.Container(
-                width: width,
-                padding: const pw.EdgeInsets.all(8),
-                decoration: const pw.BoxDecoration(
-                  color: _tile,
-                  borderRadius: pw.BorderRadius.all(pw.Radius.circular(6)),
+  builder: (context, constraints) {
+    final width = (constraints!.maxWidth - 3 * 6) / 4;
+    return pw.Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final (label, value) in items)
+          pw.Container(
+            width: width,
+            padding: const pw.EdgeInsets.all(8),
+            decoration: const pw.BoxDecoration(
+              color: _tile,
+              borderRadius: pw.BorderRadius.all(pw.Radius.circular(6)),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  value,
+                  style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: _ink),
                 ),
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Text(value,
-                        style: pw.TextStyle(
-                            fontSize: 14, fontWeight: pw.FontWeight.bold, color: _ink)),
-                    pw.Text(label, style: const pw.TextStyle(fontSize: 7.5, color: _muted)),
-                  ],
-                ),
-              ),
-          ],
-        );
-      },
+                pw.Text(label, style: const pw.TextStyle(fontSize: 7.5, color: _muted)),
+              ],
+            ),
+          ),
+      ],
     );
+  },
+);
 
 /// The app's point history for one set: our running score on the top row,
 /// theirs below, runs of 3+ on a tinted band. Long sets wrap onto more lines.
-pw.Widget _pointStrip(List<SetPoint> points, String teamName, String opponent) {
+pw.Widget _pointStrip(
+  List<SetPoint> points,
+  List<SetTimeout> timeouts,
+  List<SetCard> cards,
+  String teamName,
+  String opponent,
+) {
   const perLine = 30;
   const gutter = 64.0;
-  const rowHeight = 12.0;
+  const rowHeight = 16.0;
   const minRun = 3;
 
-  if (points.isEmpty) {
+  if (points.isEmpty && timeouts.isEmpty && cards.isEmpty) {
     return pw.Padding(
       padding: const pw.EdgeInsets.fromLTRB(3, 4, 0, 10),
       child: pw.Text(S.noEvents, style: const pw.TextStyle(fontSize: 7, color: _muted)),
@@ -278,12 +405,22 @@ pw.Widget _pointStrip(List<SetPoint> points, String teamName, String opponent) {
   }
 
   final inRun = List<bool>.filled(points.length, false);
-  var start = 0;
-  for (var i = 1; i <= points.length; i++) {
-    if (i == points.length || points[i].winner != points[start].winner) {
-      if (i - start >= minRun) inRun.fillRange(start, i, true);
-      start = i;
+  if (points.isNotEmpty) {
+    var start = 0;
+    for (var i = 1; i <= points.length; i++) {
+      if (i == points.length || points[i].winner != points[start].winner) {
+        if (i - start >= minRun) inRun.fillRange(start, i, true);
+        start = i;
+      }
     }
+  }
+  final hasMarkers = timeouts.isNotEmpty || cards.isNotEmpty;
+  final historyLength = points.length + (hasMarkers ? 1 : 0);
+  Score? scoreAt(int i) {
+    final pointIndex = i - (hasMarkers ? 1 : 0);
+    if (pointIndex < 0) return const Score(0, 0);
+    if (pointIndex >= points.length) return null;
+    return points[pointIndex].score;
   }
 
   // Solid blend with white: 15% of the side colour, as in the app.
@@ -294,35 +431,61 @@ pw.Widget _pointStrip(List<SetPoint> points, String teamName, String opponent) {
   }
 
   pw.Widget name(Side side, String text) => pw.Container(
-        height: rowHeight,
-        alignment: pw.Alignment.centerLeft,
-        child: pw.Text(text,
-            maxLines: 1,
-            style: pw.TextStyle(
-                fontSize: 7, fontWeight: pw.FontWeight.bold, color: _pdfColor(side))),
-      );
+    height: rowHeight,
+    alignment: pw.Alignment.centerLeft,
+    child: pw.Text(
+      text,
+      maxLines: 1,
+      style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold, color: _pdfColor(side)),
+    ),
+  );
 
   pw.Widget cells(Side side, int from) => pw.Row(
-        children: [
-          for (var i = from; i < from + perLine; i++)
-            pw.Expanded(
-              child: pw.Container(
-                height: rowHeight,
-                alignment: pw.Alignment.center,
-                color: i < points.length && points[i].winner == side && inRun[i]
-                    ? tint(side)
-                    : null,
-                child: i < points.length && points[i].winner == side
-                    ? pw.Text(
-                        '${side == Side.us ? points[i].score.us : points[i].score.them}',
-                        style: pw.TextStyle(
-                            fontSize: 7, fontWeight: pw.FontWeight.bold, color: _pdfColor(side)),
-                      )
-                    : null,
-              ),
+    children: [
+      for (var i = from; i < from + perLine; i++)
+        pw.Expanded(
+          child: pw.Container(
+            height: rowHeight,
+            alignment: pw.Alignment.center,
+            color:
+                i >= (hasMarkers ? 1 : 0) &&
+                    i - (hasMarkers ? 1 : 0) < points.length &&
+                    points[i - (hasMarkers ? 1 : 0)].winner == side &&
+                    inRun[i - (hasMarkers ? 1 : 0)]
+                ? tint(side)
+                : null,
+            child: pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.center,
+              mainAxisSize: pw.MainAxisSize.min,
+              children: [
+                if (i < historyLength &&
+                    i >= (hasMarkers ? 1 : 0) &&
+                    i - (hasMarkers ? 1 : 0) < points.length &&
+                    points[i - (hasMarkers ? 1 : 0)].winner == side)
+                  pw.Text(
+                    '${side == Side.us ? points[i - (hasMarkers ? 1 : 0)].score.us : points[i - (hasMarkers ? 1 : 0)].score.them}',
+                    style: pw.TextStyle(
+                      fontSize: 7,
+                      fontWeight: pw.FontWeight.bold,
+                      color: _pdfColor(side),
+                    ),
+                  ),
+                if (hasMarkers) ...[
+                  for (final timeout in timeouts.where(
+                    (event) => i < historyLength && event.score == scoreAt(i) && event.side == side,
+                  ))
+                    _pdfTimeoutMarker(timeout.side),
+                  for (final card in cards.where(
+                    (event) => i < historyLength && event.score == scoreAt(i) && event.side == side,
+                  ))
+                    _pdfCardMarker(card.type, side),
+                ],
+              ],
             ),
-        ],
-      );
+          ),
+        ),
+    ],
+  );
 
   final runs = longestRuns(points);
   return pw.Padding(
@@ -330,7 +493,7 @@ pw.Widget _pointStrip(List<SetPoint> points, String teamName, String opponent) {
     child: pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
-        for (var from = 0; from < points.length; from += perLine)
+        for (var from = 0; from < historyLength; from += perLine)
           pw.Padding(
             padding: const pw.EdgeInsets.only(bottom: 2),
             child: pw.Row(
@@ -341,7 +504,8 @@ pw.Widget _pointStrip(List<SetPoint> points, String teamName, String opponent) {
                   padding: const pw.EdgeInsets.only(right: 4),
                   margin: const pw.EdgeInsets.only(right: 2),
                   decoration: const pw.BoxDecoration(
-                      border: pw.Border(right: pw.BorderSide(color: _line, width: 0.5))),
+                    border: pw.Border(right: pw.BorderSide(color: _line, width: 0.5)),
+                  ),
                   child: pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [name(Side.us, teamName), name(Side.them, opponent)],
@@ -354,8 +518,10 @@ pw.Widget _pointStrip(List<SetPoint> points, String teamName, String opponent) {
             ),
           ),
         pw.SizedBox(height: 2),
-        pw.Text(S.longestRuns(teamName, runs.us, opponent, runs.them),
-            style: const pw.TextStyle(fontSize: 7, color: _muted)),
+        pw.Text(
+          S.longestRuns(teamName, runs.us, opponent, runs.them),
+          style: const pw.TextStyle(fontSize: 7, color: _muted),
+        ),
       ],
     ),
   );
@@ -371,28 +537,24 @@ pw.Widget _table({
   pw.OnCellTextStyle? textStyleBuilder,
   bool showHeaders = true,
   bool equalColumns = false,
-}) =>
-    pw.TableHelper.fromTextArray(
-      headers: showHeaders ? headers : null,
-      headerCount: showHeaders ? 1 : 0,
-      data: rows,
-      textStyleBuilder: textStyleBuilder,
-      defaultColumnWidth:
-          equalColumns ? const pw.FlexColumnWidth() : const pw.IntrinsicColumnWidth(),
-      border: const pw.TableBorder(horizontalInside: pw.BorderSide(color: _line, width: 0.5)),
-      headerDecoration: const pw.BoxDecoration(color: _tile),
-      headerStyle: pw.TextStyle(fontSize: fontSize, fontWeight: pw.FontWeight.bold, color: _ink),
-      cellStyle: pw.TextStyle(fontSize: fontSize, color: _ink),
-      cellPadding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 4),
-      headerPadding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 4),
-      cellAlignments: {
-        for (var i = textColumns; i < headers.length; i++) i: pw.Alignment.centerRight,
-      },
-      headerAlignments: {
-        for (var i = 0; i < headers.length; i++)
-          i: i < textColumns ? pw.Alignment.centerLeft : pw.Alignment.centerRight,
-      },
-    );
+}) => pw.TableHelper.fromTextArray(
+  headers: showHeaders ? headers : null,
+  headerCount: showHeaders ? 1 : 0,
+  data: rows,
+  textStyleBuilder: textStyleBuilder,
+  defaultColumnWidth: equalColumns ? const pw.FlexColumnWidth() : const pw.IntrinsicColumnWidth(),
+  border: const pw.TableBorder(horizontalInside: pw.BorderSide(color: _line, width: 0.5)),
+  headerDecoration: const pw.BoxDecoration(color: _tile),
+  headerStyle: pw.TextStyle(fontSize: fontSize, fontWeight: pw.FontWeight.bold, color: _ink),
+  cellStyle: pw.TextStyle(fontSize: fontSize, color: _ink),
+  cellPadding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+  headerPadding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+  cellAlignments: {for (var i = textColumns; i < headers.length; i++) i: pw.Alignment.centerRight},
+  headerAlignments: {
+    for (var i = 0; i < headers.length; i++)
+      i: i < textColumns ? pw.Alignment.centerLeft : pw.Alignment.centerRight,
+  },
+);
 
 String matchPdfFileName(AppStore store, VolleyMatch m, {int? setNumber}) {
   String clean(String s) => s.replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), '_');
@@ -407,14 +569,16 @@ Future<void> shareMatchPdf(AppStore store, VolleyMatch m, {int? setNumber, Rect?
   final name = matchPdfFileName(store, m, setNumber: setNumber);
   final sets = setsWon(m);
   final displayedSets = store.scoreByVenue(m, sets.us, sets.them);
-  await SharePlus.instance.share(ShareParams(
-    files: [XFile.fromData(bytes, mimeType: 'application/pdf', name: name)],
-    fileNameOverrides: [name],
-    text: [
-      '${store.homeTeamName(m)} ${displayedSets.home}–${displayedSets.away} '
-          '${store.awayTeamName(m)}',
-      if (setNumber != null) S.setN(setNumber),
-    ].join(' · '),
-    sharePositionOrigin: origin,
-  ));
+  await SharePlus.instance.share(
+    ShareParams(
+      files: [XFile.fromData(bytes, mimeType: 'application/pdf', name: name)],
+      fileNameOverrides: [name],
+      text: [
+        '${store.homeTeamName(m)} ${displayedSets.home}–${displayedSets.away} '
+            '${store.awayTeamName(m)}',
+        if (setNumber != null) S.setN(setNumber),
+      ].join(' · '),
+      sharePositionOrigin: origin,
+    ),
+  );
 }

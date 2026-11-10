@@ -67,7 +67,10 @@ class _MatchSummaryScreenState extends State<MatchSummaryScreen> {
     final store = StoreScope.of(context);
     final m = store.matchById(widget.matchId);
     if (m == null) {
-      return Scaffold(appBar: AppBar(), body: Center(child: Text(S.notFound)));
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(child: Text(S.notFound)),
+      );
     }
     final selectedSet = m.sets.any((s) => s.number == _set) ? _set : null;
     final club = store.club;
@@ -123,13 +126,20 @@ class _MatchSummaryScreenState extends State<MatchSummaryScreen> {
                   ? null
                   : () {
                       final box = buttonContext.findRenderObject() as RenderBox?;
-                      _sharePdf(m, selectedSet,
-                          box == null ? null : box.localToGlobal(Offset.zero) & box.size);
+                      _sharePdf(
+                        m,
+                        selectedSet,
+                        box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+                      );
                     },
             ),
           ),
           if (!openedFromLive)
-            IconButton(tooltip: S.delete, icon: const Icon(Icons.delete_outline), onPressed: delete),
+            IconButton(
+              tooltip: S.delete,
+              icon: const Icon(Icons.delete_outline),
+              onPressed: delete,
+            ),
         ],
       ),
       body: ListView(
@@ -142,15 +152,26 @@ class _MatchSummaryScreenState extends State<MatchSummaryScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('$status · ${fmtDate(m.createdAt)}',
-                      style: text.labelLarge?.copyWith(color: m.isCompleted ? sideColor(context, winner) : null)),
-                  const SizedBox(height: 4),
-                  Text('${store.homeTeamName(m)}  ${displayedSets.home} – '
-                      '${displayedSets.away}  ${store.awayTeamName(m)}',
-                      style: text.headlineSmall),
                   Text(
-                    S.rulesSummary(s.setsToWin, s.playersOnCourt, s.pointsPerSet,
-                        s.pointsLastSet, s.maxSubsPerSet),
+                    '$status · ${fmtDate(m.createdAt)}',
+                    style: text.labelLarge?.copyWith(
+                      color: m.isCompleted ? sideColor(context, winner) : null,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${store.homeTeamName(m)}  ${displayedSets.home} – '
+                    '${displayedSets.away}  ${store.awayTeamName(m)}',
+                    style: text.headlineSmall,
+                  ),
+                  Text(
+                    S.rulesSummary(
+                      s.setsToWin,
+                      s.playersOnCourt,
+                      s.pointsPerSet,
+                      s.pointsLastSet,
+                      s.maxSubsPerSet,
+                    ),
                     style: text.bodySmall,
                   ),
                   const SizedBox(height: 8),
@@ -162,12 +183,10 @@ class _MatchSummaryScreenState extends State<MatchSummaryScreen> {
                         Chip(
                           side: BorderSide(color: sideColor(context, r.winner)),
                           label: Text(() {
-                            final score = store.scoreByVenue(
-                                m, r.score.us, r.score.them);
+                            final score = store.scoreByVenue(m, r.score.us, r.score.them);
                             return [
                               '${S.setN(r.set.number)}: ${score.home}–${score.away}',
-                              if (setDuration(m, r.set) case final d?)
-                                '(${fmtMinutes(d)})',
+                              if (setDuration(m, r.set) case final d?) '(${fmtMinutes(d)})',
                             ].join(' ');
                           }()),
                         ),
@@ -181,9 +200,9 @@ class _MatchSummaryScreenState extends State<MatchSummaryScreen> {
             const SizedBox(height: 12),
             FilledButton.icon(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-              onPressed: () => Navigator.of(context).pushReplacement(
-                MaterialPageRoute(builder: (_) => LiveMatchScreen(matchId: m.id)),
-              ),
+              onPressed: () => Navigator.of(
+                context,
+              ).pushReplacement(MaterialPageRoute(builder: (_) => LiveMatchScreen(matchId: m.id))),
               icon: const Icon(Icons.play_arrow),
               label: Text(S.resume),
             ),
@@ -222,14 +241,16 @@ class _MatchSummaryScreenState extends State<MatchSummaryScreen> {
           PlayerStatsTable(
             players: players,
             report: report,
-            onTap: (p) => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => PlayerStatsScreen(playerId: p.id)),
-            ),
+            onTap: (p) =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => PlayerStatsScreen(playerId: p.id))),
           ),
           if (m.sets.where((s) => s.number == selectedSet).firstOrNull case final set?) ...[
             SectionTitle(S.pointHistory),
             PointHistory(
               points: pointHistory(m, set),
+              timeouts: timeoutHistory(m, set),
+              cards: cardHistory(m, set),
               teamName: teamName,
               opponent: m.opponent,
             ),
@@ -239,9 +260,9 @@ class _MatchSummaryScreenState extends State<MatchSummaryScreen> {
           const SizedBox(height: 16),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => EventHistoryScreen(matchId: m.id)),
-            ),
+            onPressed: () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => EventHistoryScreen(matchId: m.id))),
             icon: const Icon(Icons.history),
             label: Text(S.eventHistory),
           ),
@@ -291,8 +312,15 @@ class _BySetTable extends StatelessWidget {
                 onSelectChanged: (_) => onTap(r.set.number),
                 cells: [
                   DataCell(Text('${r.set.number}')),
-                  DataCell(Text('${score.us}–${score.them}',
-                      style: TextStyle(color: sideColor(context, r.winner), fontWeight: FontWeight.bold))),
+                  DataCell(
+                    Text(
+                      '${score.us}–${score.them}',
+                      style: TextStyle(
+                        color: sideColor(context, r.winner),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
                   DataCell(Text(fmtMinutes(setDuration(match, r.set)))),
                   DataCell(Text('${t.kills}')),
                   DataCell(Text('${t.blocks}')),

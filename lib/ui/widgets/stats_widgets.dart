@@ -14,9 +14,9 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 20, bottom: 8),
-        child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-      );
+    padding: const EdgeInsets.only(top: 20, bottom: 8),
+    child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+  );
 }
 
 /// Responsive grid of label/value summary cards.
@@ -31,59 +31,66 @@ class StatGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return LayoutBuilder(builder: (context, c) {
-      final cols = max(2, (c.maxWidth / 160).floor());
-      final width = (c.maxWidth - (cols - 1) * 8) / cols;
-      return Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final (label, value) in items)
-            SizedBox(
-              width: width,
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(value,
+    return LayoutBuilder(
+      builder: (context, c) {
+        final cols = max(2, (c.maxWidth / 160).floor());
+        final width = (c.maxWidth - (cols - 1) * 8) / cols;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (label, value) in items)
+              SizedBox(
+                width: width,
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          value,
                           style: text.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.bold, color: valueColors[label])),
-                      Text(label, style: text.bodySmall),
-                    ],
+                            fontWeight: FontWeight.bold,
+                            color: valueColors[label],
+                          ),
+                        ),
+                        Text(label, style: text.bodySmall),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
-      );
-    });
+          ],
+        );
+      },
+    );
   }
 }
 
 List<(String, String)> teamStatItems(TeamStats t, {bool includeMatches = true}) => [
-      if (includeMatches) ...[
-        (S.matchesPlayed, '${t.matchesPlayed}'),
-        (S.matchesWL, '${t.matchesWon}–${t.matchesLost}'),
-      ],
-      (S.setsWL, '${t.setsWon}–${t.setsLost}'),
-      (S.pointsWL, '${t.pointsWon}–${t.pointsLost}'),
-      (S.kills, '${t.kills}'),
-      (S.attacks, '${t.attacks}'),
-      (S.attackErrors, '${t.attackErrors}'),
-      (S.killPct, fmtPct(t.killPct)),
-      (S.blocks, '${t.blocks}'),
-      (S.aces, '${t.aces}'),
-      (S.serviceErrors, '${t.serviceErrors}'),
-      (S.receptionErrors, '${t.receptionErrors}'),
-      (S.receptions, '${t.reception.total}'),
-      (S.positivePct, fmtPct(t.reception.positivePct)),
-      (S.perfectPct, fmtPct(t.reception.perfectPct)),
-      (S.avgRating, fmtAvg(t.reception.average)),
-      (S.qualityPct, fmtPct(t.reception.qualityPct)),
-    ];
+  if (includeMatches) ...[
+    (S.matchesPlayed, '${t.matchesPlayed}'),
+    (S.matchesWL, '${t.matchesWon}–${t.matchesLost}'),
+  ],
+  (S.setsWL, '${t.setsWon}–${t.setsLost}'),
+  (S.pointsWL, '${t.pointsWon}–${t.pointsLost}'),
+  (S.kills, '${t.kills}'),
+  (S.attacks, '${t.attacks}'),
+  (S.attackErrors, '${t.attackErrors}'),
+  (S.killPct, fmtPct(t.killPct)),
+  (S.blocks, '${t.blocks}'),
+  (S.aces, '${t.aces}'),
+  (S.serviceErrors, '${t.serviceErrors}'),
+  (S.receptionErrors, '${t.receptionErrors}'),
+  (S.receptions, '${t.reception.total}'),
+  (S.positivePct, fmtPct(t.reception.positivePct)),
+  (S.perfectPct, fmtPct(t.reception.perfectPct)),
+  (S.avgRating, fmtAvg(t.reception.average)),
+  (S.qualityPct, fmtPct(t.reception.qualityPct)),
+  (S.receptionContributionScore, fmtAvg(t.reception.contributionScore)),
+];
 
 /// Points given away through errors, by us and by the opponent.
 class FreePointsSections extends StatelessWidget {
@@ -181,23 +188,20 @@ List<_StatColumn> _statColumns(int teamOtherErrors, int totalRallies) {
       cell: (s) => Text(fmtAvg(s.reception.average)),
     ),
     pct(S.colQ, (s) => s.reception.qualityPct),
-    count(S.colOE, (s) => s.otherErrors),
-    pct(
-      S.colOEPct,
-      (s) => teamOtherErrors == 0 ? null : s.otherErrors * 100 / teamOtherErrors,
+    (
+      label: S.colRcs,
+      value: (s) => s.reception.contributionScore,
+      cell: (s) => Text(fmtAvg(s.reception.contributionScore)),
     ),
+    count(S.colOE, (s) => s.otherErrors),
+    pct(S.colOEPct, (s) => teamOtherErrors == 0 ? null : s.otherErrors * 100 / teamOtherErrors),
     pct(S.colInv, (s) => s.involvementPct(totalRallies)),
   ];
 }
 
 /// Tap a header to sort ascending, tap again for descending.
 class PlayerStatsTable extends StatefulWidget {
-  const PlayerStatsTable({
-    super.key,
-    required this.players,
-    required this.report,
-    this.onTap,
-  });
+  const PlayerStatsTable({super.key, required this.players, required this.report, this.onTap});
 
   final List<Player> players;
   final StatsReport report;
@@ -213,17 +217,16 @@ class _PlayerStatsTableState extends State<PlayerStatsTable> {
   bool _ascending = true;
 
   void _sort(int column, bool ascending) => setState(() {
-        _sortColumn = column;
-        _ascending = ascending;
-      });
+    _sortColumn = column;
+    _ascending = ascending;
+  });
 
   /// Players in sort order; blank values (–) stay last, ties go by shirt number.
   List<Player> _sorted(List<_StatColumn> columns) {
     final players = [...widget.players];
     final col = _sortColumn;
     if (col == null) return players;
-    num? key(Player p) =>
-        col == 0 ? p.number : columns[col - 1].value(widget.report.player(p.id));
+    num? key(Player p) => col == 0 ? p.number : columns[col - 1].value(widget.report.player(p.id));
     players.sort((a, b) {
       final ka = key(a), kb = key(b);
       if (ka == null || kb == null) {
@@ -241,10 +244,7 @@ class _PlayerStatsTableState extends State<PlayerStatsTable> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final onTap = widget.onTap;
-    final columns = _statColumns(
-      widget.report.team.otherErrors,
-      widget.report.team.totalRallies,
-    );
+    final columns = _statColumns(widget.report.team.otherErrors, widget.report.team.totalRallies);
     final players = _sorted(columns);
     ValueChanged<bool?>? select(Player p) => onTap == null ? null : (_) => onTap(p);
     // Both tables share row heights so their rows line up.
@@ -265,32 +265,35 @@ class _PlayerStatsTableState extends State<PlayerStatsTable> {
         dataRowMaxHeight: rowHeight,
         sortColumnIndex: _sortColumn == 0 ? 0 : null,
         sortAscending: _ascending,
-        columns: [
-          DataColumn(label: Text(S.colPlayer), onSort: (_, asc) => _sort(0, asc)),
-        ],
+        columns: [DataColumn(label: Text(S.colPlayer), onSort: (_, asc) => _sort(0, asc))],
         rows: [
           for (final p in players)
             DataRow(
               onSelectChanged: select(p),
               cells: [
-                DataCell(SizedBox(
-                  width: 64,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('#${p.number}',
-                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-                      Text(
-                        p.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall
-                            ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ],
+                DataCell(
+                  SizedBox(
+                    width: 64,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '#${p.number}',
+                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          p.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                )),
+                ),
               ],
             ),
         ],
@@ -343,10 +346,15 @@ class _PlayerStatsTableState extends State<PlayerStatsTable> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 1),
                   child: Text.rich(
-                    TextSpan(children: [
-                      TextSpan(text: col, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      TextSpan(text: '  $meaning'),
-                    ]),
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: col,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        TextSpan(text: '  $meaning'),
+                      ],
+                    ),
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
