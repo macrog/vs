@@ -24,6 +24,9 @@ void main() {
       lineup: ids,
       firstServer: Side.us,
     );
+    store.recordTimeout(m, Side.us);
+    store.recordCard(m, type: CardType.red, side: Side.them);
+    store.recordCard(m, type: CardType.expulsion, side: Side.them);
     store.recordPoint(m, PointType.serviceAce, playerIds: [ids.first]);
     store.recordPoint(m, PointType.attackError, playerIds: [ids[3]]);
     store.endSet(m);
@@ -31,8 +34,11 @@ void main() {
     // 40 points make the history wrap onto a second line.
     store.startNextSet(m, lineup: ids, firstServer: Side.them);
     for (var i = 0; i < 40; i++) {
-      store.recordPoint(m, i % 5 < 3 ? PointType.attackKill : PointType.oppAttackKill,
-          playerIds: i % 5 < 3 ? [ids[2]] : const []);
+      store.recordPoint(
+        m,
+        i % 5 < 3 ? PointType.attackKill : PointType.oppAttackKill,
+        playerIds: i % 5 < 3 ? [ids[2]] : const [],
+      );
     }
     store.endSet(m);
 

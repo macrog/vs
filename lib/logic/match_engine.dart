@@ -18,10 +18,10 @@ class SetState {
   });
 
   factory SetState.initial(SetInfo set) => SetState(
-        score: const Score(0, 0),
-        serving: set.firstServer,
-        rotation: List.unmodifiable(set.startingLineup),
-      );
+    score: const Score(0, 0),
+    serving: set.firstServer,
+    rotation: List.unmodifiable(set.startingLineup),
+  );
 
   final Score score;
   final Side serving;
@@ -50,22 +50,19 @@ class SetState {
     int? rotations,
     int? substitutions,
     bool rallyInProgress = false,
-  }) =>
-      SetState(
-        score: score ?? this.score,
-        serving: serving ?? this.serving,
-        rotation: rotation ?? this.rotation,
-        rotations: rotations ?? this.rotations,
-        substitutions: substitutions ?? this.substitutions,
-        rallyInProgress: rallyInProgress,
-      );
+  }) => SetState(
+    score: score ?? this.score,
+    serving: serving ?? this.serving,
+    rotation: rotation ?? this.rotation,
+    rotations: rotations ?? this.rotations,
+    substitutions: substitutions ?? this.substitutions,
+    rallyInProgress: rallyInProgress,
+  );
 
   SetState applyPoint(Side winner) {
     final sideOut = winner == Side.us && serving == Side.them;
     return _copy(
-      score: winner == Side.us
-          ? Score(score.us + 1, score.them)
-          : Score(score.us, score.them + 1),
+      score: winner == Side.us ? Score(score.us + 1, score.them) : Score(score.us, score.them + 1),
       serving: winner,
       rotation: sideOut ? rotateClockwise(rotation) : rotation,
       rotations: sideOut ? rotations + 1 : rotations,
@@ -73,25 +70,29 @@ class SetState {
   }
 
   /// The incoming player takes the outgoing player's court position.
-  SetState applySubstitution(String outId, String inId) => _copy(
-        rotation: List.unmodifiable([for (final id in rotation) id == outId ? inId : id]),
-        substitutions: substitutions + 1,
-        rallyInProgress: rallyInProgress,
-      );
+  SetState applySubstitution(String outId, String inId, {bool countsTowardLimit = true}) => _copy(
+    rotation: List.unmodifiable([for (final id in rotation) id == outId ? inId : id]),
+    substitutions: substitutions + (countsTowardLimit ? 1 : 0),
+    rallyInProgress: rallyInProgress,
+  );
 
   /// Not a substitution: no limit is used and the rally state is kept.
   SetState applySwap(String a, String b) => _copy(
-        rotation: List.unmodifiable([
-          for (final id in rotation) id == a ? b : (id == b ? a : id),
-        ]),
-        rallyInProgress: rallyInProgress,
-      );
+    rotation: List.unmodifiable([for (final id in rotation) id == a ? b : (id == b ? a : id)]),
+    rallyInProgress: rallyInProgress,
+  );
 
   SetState apply(MatchEvent e) {
     if (e.pointWinner case final winner?) return applyPoint(winner);
     return switch (e.kind) {
-      EventKind.substitution => applySubstitution(e.playerIds.first, e.playerIds.last),
+      EventKind.substitution => applySubstitution(
+        e.playerIds.first,
+        e.playerIds.last,
+        countsTowardLimit: !e.disciplinarySubstitution,
+      ),
       EventKind.positionSwap => applySwap(e.playerIds.first, e.playerIds.last),
+      EventKind.timeout => this,
+      EventKind.card => this,
       _ => _copy(rallyInProgress: true),
     };
   }
@@ -122,14 +123,13 @@ class SetResult {
 }
 
 List<SetResult> setResults(VolleyMatch m) => [
-      for (final s in m.sets)
-        SetResult(s, computeSetState(s, m.eventsForSet(s.number)).score),
-    ];
+  for (final s in m.sets) SetResult(s, computeSetState(s, m.eventsForSet(s.number)).score),
+];
 
 /// From the set's first point until End set; null while the set is still open.
 Duration? setDuration(VolleyMatch m, SetInfo set) {
   final events = m.eventsForSet(set.number);
-  final start = events.where((e) => e.isPoint).firstOrNull?.timestamp;
+  final start = events.where((e) => e.isRallyPoint).firstOrNull?.timestamp;
   // Sets ended before endedAt was stored fall back to their last event.
   final end = set.endedAt ?? (set.completed ? events.lastOrNull?.timestamp : null);
   if (start == null || end == null || end.isBefore(start)) return null;
@@ -140,13 +140,36 @@ Duration? setDuration(VolleyMatch m, SetInfo set) {
 /// was played ([p1] is our player in position 1 at the time).
 typedef SetPoint = ({Side winner, Score score, int rotation, String p1});
 
+/// A timeout at the score when it was recorded.
+typedef SetTimeout = ({Side side, Score score});
+
+List<SetTimeout> timeoutHistory(VolleyMatch m, SetInfo set) => [
+  for (final e in m.eventsForSet(set.number))
+    if (e.kind == EventKind.timeout)
+      if (e.timeoutSide case final side?) (side: side, score: e.scoreAfter),
+];
+
+typedef SetCard = ({CardType type, Side side, Score score});
+
+List<SetCard> cardHistory(VolleyMatch m, SetInfo set) => [
+  for (final e in m.eventsForSet(set.number))
+    if (e.kind == EventKind.card)
+      if (e.cardType case final type?)
+        if (e.cardSide case final side?)
+          (type: type, side: side, score: e.isPoint ? e.scoreAfter : e.scoreBefore),
+];
+
 List<SetPoint> pointHistory(VolleyMatch m, SetInfo set) {
   var st = SetState.initial(set);
   final points = <SetPoint>[];
   for (final e in m.eventsForSet(set.number)) {
     if (e.pointWinner case final w?) {
-      points.add(
-          (winner: w, score: e.scoreAfter, rotation: st.rotationNumber, p1: st.rotation.first));
+      points.add((
+        winner: w,
+        score: e.scoreAfter,
+        rotation: st.rotationNumber,
+        p1: st.rotation.first,
+      ));
     }
     st = st.apply(e);
   }

@@ -77,6 +77,140 @@ void main() {
     expect(infantilTeam.playerIds, [alevin.id, infantil.id]);
   });
 
+  test('timeouts preserve match state, persist, and undo as events', () async {
+    final (store, m) = await newMatch(firstServer: Side.them);
+    final playerId = store.stateOf(m).rotation.first;
+    store.recordReception(m, playerId, 2);
+    final before = store.stateOf(m);
+
+    store.recordTimeout(m, Side.us);
+
+    expect(store.stateOf(m).score, before.score);
+    expect(store.stateOf(m).rotation, before.rotation);
+    expect(store.stateOf(m).rallyInProgress, isTrue);
+    expect(timeoutHistory(m, m.currentSet), [(side: Side.us, score: const Score(0, 0))]);
+
+    final loaded = (await AppStore.load()).matchById(m.id)!;
+    expect(loaded.events.last.timeoutSide, Side.us);
+    expect(store.undo(m)?.kind, EventKind.timeout);
+    expect(store.stateOf(m).rallyInProgress, isTrue);
+    expect(timeoutHistory(m, m.currentSet), isEmpty);
+  });
+
+  test('timeouts are limited per team and opponent must wait for a point', () async {
+    final (store, m) = await newMatch();
+
+    expect(store.canRecordTimeout(m, Side.us), isTrue);
+    expect(store.canRecordTimeout(m, Side.them), isTrue);
+    store.recordTimeout(m, Side.us);
+    expect(store.timeoutsUsed(m, Side.us), 1);
+    expect(store.canRecordTimeout(m, Side.them), isFalse);
+    expect(store.canRecordTimeout(m, Side.us), isFalse);
+    expect(() => store.recordTimeout(m, Side.them), throwsStateError);
+
+    store.recordPoint(m, PointType.unknownWon);
+    expect(store.canRecordTimeout(m, Side.us), isTrue);
+    expect(store.canRecordTimeout(m, Side.them), isTrue);
+    store.recordTimeout(m, Side.us);
+    expect(store.timeoutsUsed(m, Side.us), 2);
+    expect(store.canRecordTimeout(m, Side.us), isFalse);
+    expect(() => store.recordTimeout(m, Side.us), throwsStateError);
+
+    store.recordPoint(m, PointType.unknownWon);
+    expect(store.canRecordTimeout(m, Side.them), isTrue);
+    store.recordTimeout(m, Side.them);
+    expect(store.timeoutsUsed(m, Side.them), 1);
+    expect(store.canRecordTimeout(m, Side.us), isFalse);
+
+    store.endSet(m);
+    store.startNextSet(m, lineup: m.currentSet.startingLineup, firstServer: Side.us);
+    expect(store.timeoutsUsed(m, Side.us), 0);
+    expect(store.timeoutsUsed(m, Side.them), 0);
+    expect(store.canRecordTimeout(m, Side.us), isTrue);
+    expect(store.canRecordTimeout(m, Side.them), isTrue);
+  });
+
+  test('red cards award a point to the other side and update serve', () async {
+    final (store, m) = await newMatch(firstServer: Side.them);
+    store.recordCard(m, type: CardType.red, side: Side.them);
+
+    expect(store.stateOf(m).score, const Score(1, 0));
+    expect(store.stateOf(m).serving, Side.us);
+    expect(computeStats([m]).team.totalRallies, 0);
+    expect(computeStats([m]).team.serves, 0);
+    expect(m.events.last.pointWinner, Side.us);
+    expect(cardHistory(m, m.currentSet), [
+      (type: CardType.red, side: Side.them, score: const Score(1, 0)),
+    ]);
+    final loaded = (await AppStore.load()).matchById(m.id)!;
+    expect(loaded.events.last.cardType, CardType.red);
+    expect(loaded.events.last.cardSide, Side.them);
+
+    store.recordCard(m, type: CardType.yellow, side: Side.us);
+    expect(store.stateOf(m).score, const Score(1, 0));
+    expect(store.stateOf(m).serving, Side.us);
+    expect(cardHistory(m, m.currentSet).last.score, const Score(1, 0));
+
+    final (otherStore, otherMatch) = await newMatch(firstServer: Side.us);
+    otherStore.recordCard(otherMatch, type: CardType.red, side: Side.us);
+    expect(otherStore.stateOf(otherMatch).score, const Score(0, 1));
+    expect(otherStore.stateOf(otherMatch).serving, Side.them);
+  });
+
+  test('expulsion replaces a player without using a normal substitution', () async {
+    final (store, m) = await newMatch(
+      firstServer: Side.them,
+      settings: const MatchSettings(maxSubsPerSet: 1),
+      bench: 2,
+    );
+    final firstState = store.stateOf(m);
+    store.substitute(m, outId: firstState.rotation.last, inId: store.benchFor(m).first.id);
+    final before = store.stateOf(m);
+    expect(before.substitutions, 1);
+    expect(store.canSubstitute(m), isFalse);
+    final expelled = before.rotation.first;
+    final replacement = store.benchFor(m).first.id;
+
+    store.recordCard(
+      m,
+      type: CardType.expulsion,
+      side: Side.us,
+      playerId: expelled,
+      replacementId: replacement,
+    );
+
+    expect(store.stateOf(m).score, before.score);
+    expect(store.stateOf(m).substitutions, 1);
+    expect(store.canSubstitute(m), isFalse);
+    expect(store.stateOf(m).rotation.first, replacement);
+    expect(store.isPlayerExcluded(m, expelled), isTrue);
+    expect(store.benchFor(m).map((p) => p.id), isNot(contains(expelled)));
+    expect(m.events.last.disciplinarySubstitution, isTrue);
+
+    expect(store.undo(m)?.cardType, CardType.expulsion);
+    expect(store.stateOf(m).rotation, before.rotation);
+    expect(store.isPlayerExcluded(m, expelled), isFalse);
+  });
+
+  test('disqualification prevents a player from starting another set', () async {
+    final (store, m) = await newMatch(bench: 1);
+    final disqualified = store.stateOf(m).rotation.first;
+    store.recordCard(
+      m,
+      type: CardType.disqualification,
+      side: Side.us,
+      playerId: disqualified,
+      replacementId: store.benchFor(m).first.id,
+    );
+    store.endSet(m);
+
+    expect(
+      () => store.startNextSet(m, lineup: m.currentSet.startingLineup, firstServer: Side.us),
+      throwsArgumentError,
+    );
+    expect(store.isPlayerDisqualified(m, disqualified), isTrue);
+  });
+
   test('players that age out stay listed but are not offered for matches', () async {
     final store = await AppStore.load();
     final p = store.addPlayer(name: 'Ana', number: 5, birthYear: 2015);
@@ -108,7 +242,8 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'team': '{"id":"t1","name":"Old team","players":[{"id":"p1","name":"A","number":1}]}',
       'match_ids': ['m1'],
-      'match_m1': '{"id":"m1","opponent":"X","setsToWin":3,"status":"completed",'
+      'match_m1':
+          '{"id":"m1","opponent":"X","setsToWin":3,"status":"completed",'
           '"createdAt":"2026-10-01T10:00:00.000","completedAt":null,"sets":[],"events":[]}',
     });
     final store = await AppStore.load();
@@ -187,7 +322,9 @@ void main() {
 
   test('scoring is locked once the set is decided; undo unlocks it', () async {
     final (store, m) = await newMatch(
-        firstServer: Side.us, settings: const MatchSettings(pointsPerSet: 5));
+      firstServer: Side.us,
+      settings: const MatchSettings(pointsPerSet: 5),
+    );
     for (var i = 0; i < 4; i++) {
       store.recordPoint(m, PointType.unknownWon);
       store.recordPoint(m, PointType.unknownLost);
@@ -227,8 +364,7 @@ void main() {
   });
 
   test('substitutions respect the per-set limit and are blocked mid-rally', () async {
-    final (store, m) = await newMatch(
-        settings: const MatchSettings(maxSubsPerSet: 1), bench: 2);
+    final (store, m) = await newMatch(settings: const MatchSettings(maxSubsPerSet: 1), bench: 2);
     final rot = store.stateOf(m).rotation;
     store.recordReception(m, rot[4], 2);
     expect(store.canSubstitute(m), isFalse);
@@ -275,7 +411,9 @@ void main() {
 
   test('stats can be filtered to a single set', () async {
     final (store, m) = await newMatch(
-        firstServer: Side.us, settings: const MatchSettings(pointsPerSet: 5));
+      firstServer: Side.us,
+      settings: const MatchSettings(pointsPerSet: 5),
+    );
     for (var i = 0; i < 5; i++) {
       store.recordPoint(m, PointType.attackKill);
     }
@@ -324,6 +462,7 @@ void main() {
     expect(r.perfectPct, closeTo(33.33, 0.01));
     expect(r.average, 1.5);
     expect(r.qualityPct, 50);
+    expect(r.contributionScore, closeTo(3.6742346, 0.0001));
   });
 
   test('reception stats are null (shown as dash) without receptions', () {
@@ -332,6 +471,7 @@ void main() {
     expect(r.perfectPct, isNull);
     expect(r.average, isNull);
     expect(r.qualityPct, isNull);
+    expect(r.contributionScore, isNull);
   });
 
   test('serve efficiency = (aces − service errors) ÷ serves', () {

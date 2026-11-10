@@ -9,7 +9,9 @@ enum Side {
 
 /// [attack] is an attack attempt that kept the ball in play (no point).
 /// [positionSwap] corrects a wrong lineup: two on-court players trade positions.
-enum EventKind { reception, point, substitution, attack, positionSwap }
+enum EventKind { reception, point, substitution, attack, positionSwap, timeout, card }
+
+enum CardType { yellow, red, expulsion, disqualification }
 
 /// How players are attributed to a point type.
 enum PlayerPick { none, single, multi, server }
@@ -26,6 +28,7 @@ enum PointType {
   // Won by the opponent
   oppAttackKill(Side.them, PlayerPick.none),
   oppBlockPoint(Side.them, PlayerPick.none),
+
   /// Their attack touched our block and went out.
   blockOut(Side.them, PlayerPick.none),
   oppServiceAce(Side.them, PlayerPick.none),

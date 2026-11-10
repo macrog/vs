@@ -31,16 +31,79 @@ void main() {
     await tester.pumpWidget(VolleyStatsApp(store: store));
     await tester.tap(find.text('New match'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Start match'), 200,
-        scrollable: _listOf(SetupScreen));
+    await tester.scrollUntilVisible(
+      find.text('Start match'),
+      200,
+      scrollable: _listOf(SetupScreen),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start match'));
     await tester.pumpAndSettle();
 
     expect(find.text('Set 1 · Rotation 1'), findsOneWidget);
     expect(find.byType(VoiceButton), findsNothing);
-    await tester.scrollUntilVisible(find.text('Opp block out'), 200,
-        scrollable: _listOf(LiveMatchScreen));
+    final m = store.activeMatches.single;
+
+    await tester.scrollUntilVisible(
+      find.text('Substitution (0/6)'),
+      200,
+      scrollable: _listOf(LiveMatchScreen),
+    );
+    await tester.scrollUntilVisible(
+      find.byTooltip('Record timeout for Team A'),
+      200,
+      scrollable: _listOf(LiveMatchScreen),
+    );
+    await tester.ensureVisible(find.byTooltip('Record timeout for Team A'));
+    await tester.pumpAndSettle();
+    final timeoutLabels = find.text(S.timeoutWithRemaining(2));
+    expect(timeoutLabels, findsNWidgets(2));
+    expect(
+      tester.getTopLeft(find.text(S.cards)).dy,
+      greaterThan(tester.getBottomRight(timeoutLabels.at(1)).dy),
+    );
+    await tester.tap(find.byTooltip('Record timeout for Team A'));
+    await tester.pumpAndSettle();
+    expect(m.events.last.kind, EventKind.timeout);
+    expect(m.events.last.timeoutSide, Side.us);
+    expect(store.stateOf(m).score.us, 0);
+    OutlinedButton timeoutButton(String label) => tester.widget<OutlinedButton>(
+      find.ancestor(of: find.text(label), matching: find.byType(OutlinedButton)),
+    );
+    expect(find.text(S.timeoutWithRemaining(1)), findsOneWidget);
+    expect(find.text(S.timeoutWithRemaining(2)), findsOneWidget);
+    expect(timeoutButton(S.timeoutWithRemaining(1)).onPressed, isNull);
+    expect(timeoutButton(S.timeoutWithRemaining(2)).onPressed, isNull);
+
+    store.recordPoint(m, PointType.unknownWon);
+    await tester.pumpAndSettle();
+    expect(timeoutButton(S.timeoutWithRemaining(1)).onPressed, isNotNull);
+    expect(timeoutButton(S.timeoutWithRemaining(2)).onPressed, isNotNull);
+    store.undo(m);
+    await tester.pumpAndSettle();
+    expect(timeoutButton(S.timeoutWithRemaining(1)).onPressed, isNull);
+    expect(timeoutButton(S.timeoutWithRemaining(2)).onPressed, isNull);
+
+    await tester.scrollUntilVisible(find.text(S.cards), 200, scrollable: _listOf(LiveMatchScreen));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.cards));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Yellow card · Opponent player'),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Yellow card · Opponent player'));
+    await tester.pumpAndSettle();
+    expect(m.events.last.cardType, CardType.yellow);
+    expect(m.events.last.cardSide, Side.them);
+    expect(m.events.last.cardIsPlayer, isTrue);
+
+    await tester.scrollUntilVisible(
+      find.text('Opp block out'),
+      200,
+      scrollable: _listOf(LiveMatchScreen),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Opp att. err'));
     await tester.pumpAndSettle();
@@ -50,7 +113,6 @@ void main() {
 
     await tester.tap(find.text('Opp block out'));
     await tester.pumpAndSettle();
-    final m = store.activeMatches.single;
     expect(store.stateOf(m).score.them, 1);
     expect(m.events.last.pointType, PointType.blockOut);
     expect(find.text('Recent events'), findsNothing);
@@ -71,11 +133,15 @@ void main() {
     await tester.pumpWidget(VolleyStatsApp(store: store));
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Voice recognition'), 200,
-        scrollable: _listOf(SettingsScreen));
+    await tester.scrollUntilVisible(
+      find.text('Voice recognition'),
+      200,
+      scrollable: _listOf(SettingsScreen),
+    );
 
     final voice = tester.widget<SwitchListTile>(
-        find.widgetWithText(SwitchListTile, 'Voice recognition'));
+      find.widgetWithText(SwitchListTile, 'Voice recognition'),
+    );
     expect(voice.value, isFalse);
     expect(voice.onChanged, isNull);
     expect(find.text('Allow online voice recognition'), findsNothing);

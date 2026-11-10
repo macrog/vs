@@ -18,7 +18,10 @@ class PlayerStatsScreen extends StatelessWidget {
     final store = StoreScope.of(context);
     final player = store.club.playerById(playerId);
     if (player == null) {
-      return Scaffold(appBar: AppBar(), body: Center(child: Text(S.notFound)));
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(child: Text(S.notFound)),
+      );
     }
     final text = Theme.of(context).textTheme;
     final completed = store.matches
@@ -29,9 +32,7 @@ class PlayerStatsScreen extends StatelessWidget {
     final r = s.reception;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('${player.label}${player.archived ? ' ${S.archived}' : ''}'),
-      ),
+      appBar: AppBar(title: Text('${player.label}${player.archived ? ' ${S.archived}' : ''}')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -55,11 +56,10 @@ class PlayerStatsScreen extends StatelessWidget {
               (S.positivePct, fmtPct(r.positivePct)),
               (S.avgRating, fmtAvg(r.average)),
               (S.qualityPct, fmtPct(r.qualityPct)),
+              (S.receptionContributionScore, fmtAvg(r.contributionScore)),
               (S.involvement, fmtPct(s.involvementPct(report.team.totalRallies))),
             ],
-            valueColors: {
-              S.serveEfficiency: ?serveEfficiencyColor(context, s.serveEfficiencyPct),
-            },
+            valueColors: {S.serveEfficiency: ?serveEfficiencyColor(context, s.serveEfficiencyPct)},
           ),
           SectionTitle(S.receptionBreakdown),
           Card(
@@ -103,6 +103,8 @@ class PlayerStatsScreen extends StatelessWidget {
                 DataColumn(label: Text(S.colRE), numeric: true),
                 DataColumn(label: Text(S.colPos), numeric: true),
                 DataColumn(label: Text(S.colAvg), numeric: true),
+                DataColumn(label: Text(S.colQ), numeric: true),
+                DataColumn(label: Text(S.colRcs), numeric: true),
                 DataColumn(label: Text(S.colOE), numeric: true),
                 DataColumn(label: Text(S.colOEPct), numeric: true),
                 DataColumn(label: Text(S.colInv), numeric: true),
@@ -114,13 +116,14 @@ class PlayerStatsScreen extends StatelessWidget {
                     final ms = matchReport.player(playerId);
                     final teamOtherErrors = matchReport.team.otherErrors;
                     return DataRow(
-                      onSelectChanged: (_) => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => MatchSummaryScreen(matchId: m.id)),
-                      ),
+                      onSelectChanged: (_) => Navigator.of(
+                        context,
+                      ).push(MaterialPageRoute(builder: (_) => MatchSummaryScreen(matchId: m.id))),
                       cells: [
                         DataCell(Text('${store.matchTitle(m)} · ${fmtDate(m.createdAt)}')),
-                        DataCell(Text('${ms.points}',
-                            style: const TextStyle(fontWeight: FontWeight.bold))),
+                        DataCell(
+                          Text('${ms.points}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                        ),
                         DataCell(Text('${ms.kills}')),
                         DataCell(Text('${ms.attacks}')),
                         DataCell(Text(fmtPct(ms.killPct))),
@@ -133,10 +136,16 @@ class PlayerStatsScreen extends StatelessWidget {
                         DataCell(Text('${ms.receptionErrors}')),
                         DataCell(Text(fmtPct(ms.reception.positivePct))),
                         DataCell(Text(fmtAvg(ms.reception.average))),
+                        DataCell(Text(fmtPct(ms.reception.qualityPct))),
+                        DataCell(Text(fmtAvg(ms.reception.contributionScore))),
                         DataCell(Text('${ms.otherErrors}')),
-                        DataCell(Text(fmtPct(teamOtherErrors == 0
-                            ? null
-                            : ms.otherErrors * 100 / teamOtherErrors))),
+                        DataCell(
+                          Text(
+                            fmtPct(
+                              teamOtherErrors == 0 ? null : ms.otherErrors * 100 / teamOtherErrors,
+                            ),
+                          ),
+                        ),
                         DataCell(Text(fmtPct(ms.involvementPct(matchReport.team.totalRallies)))),
                       ],
                     );

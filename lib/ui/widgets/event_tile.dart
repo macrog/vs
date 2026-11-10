@@ -11,19 +11,43 @@ import '../theme.dart';
 String playerNames(List<String> ids, Club club) =>
     ids.map((id) => club.playerById(id)?.label ?? S.unknownPlayer).join(', ');
 
-String describeEvent(MatchEvent e, Club club) {
+String describeEvent(MatchEvent e, Club club, {String? teamName, String? opponent}) {
   if (e.kind == EventKind.substitution) {
     return S.substitutionEvent(
-        playerNames([e.playerIds.last], club), playerNames([e.playerIds.first], club));
+      playerNames([e.playerIds.last], club),
+      playerNames([e.playerIds.first], club),
+    );
   }
   if (e.kind == EventKind.positionSwap) {
     return S.positionSwapEvent(
-        playerNames([e.playerIds.first], club), playerNames([e.playerIds.last], club));
+      playerNames([e.playerIds.first], club),
+      playerNames([e.playerIds.last], club),
+    );
   }
-  final who = e.playerIds.isEmpty ? '' : ' – ${playerNames(e.playerIds, club)}';
+  final who = e.kind == EventKind.card || e.playerIds.isEmpty
+      ? ''
+      : ' – ${playerNames(e.playerIds, club)}';
   final what = switch (e.kind) {
     EventKind.reception => S.receptionEvent(e.receptionRating ?? 0),
     EventKind.attack => S.attackAttemptEvent,
+    EventKind.timeout => S.timeoutFor(
+      e.timeoutSide == Side.us ? teamName ?? S.defaultTeamName : opponent ?? S.opponentDefault,
+    ),
+    EventKind.card => S.cardEvent(
+      switch (e.cardType!) {
+        CardType.yellow => S.yellowCard,
+        CardType.red => S.redCard,
+        CardType.expulsion => S.expulsion,
+        CardType.disqualification => S.disqualification,
+      },
+      e.playerIds.isNotEmpty
+          ? playerNames(e.playerIds, club)
+          : e.cardIsPlayer && e.cardSide == Side.them
+          ? S.opponentPlayer
+          : e.cardSide == Side.us
+          ? teamName ?? S.defaultTeamName
+          : opponent ?? S.opponentDefault,
+    ),
     _ => S.pointTypeLabel(e.pointType!),
   };
   return '$what$who';
@@ -60,6 +84,12 @@ class EventTile extends StatelessWidget {
           EventKind.reception => colors.rating(e.receptionRating ?? 0),
           EventKind.substitution || EventKind.positionSwap => colors.neutral,
           EventKind.attack => colors.attack,
+          EventKind.timeout => colors.side(e.timeoutSide),
+          EventKind.card => switch (e.cardType!) {
+            CardType.yellow => Colors.amber.shade700,
+            CardType.red => Colors.red,
+            CardType.expulsion || CardType.disqualification => colors.side(e.cardSide),
+          },
           EventKind.point => colors.side(e.pointWinner),
         },
         child: Icon(
@@ -68,13 +98,22 @@ class EventTile extends StatelessWidget {
             EventKind.substitution => Icons.swap_horiz,
             EventKind.positionSwap => Icons.swap_calls,
             EventKind.attack => Icons.sports_handball,
+            EventKind.timeout => Icons.pause_circle_outline,
+            EventKind.card => Icons.style,
             EventKind.point => Icons.add,
           },
           size: 16,
           color: Colors.white,
         ),
       ),
-      title: Text(describeEvent(e, club)),
+      title: Text(
+        describeEvent(
+          e,
+          club,
+          teamName: club.teamById(match.teamId)?.name ?? S.defaultTeamName,
+          opponent: match.opponent,
+        ),
+      ),
       subtitle: Text(parts.join(' · ')),
     );
   }

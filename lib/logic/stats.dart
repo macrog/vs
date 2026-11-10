@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../models/enums.dart';
 import '../models/match.dart';
 import 'match_engine.dart';
@@ -20,6 +22,9 @@ class ReceptionStats {
 
   /// Sum of ratings as a share of the maximum possible (3 per reception).
   double? get qualityPct => total == 0 ? null : sum * 100 / (3 * total);
+
+  /// Average reception rating weighted by the square root of reception volume.
+  double? get contributionScore => total == 0 ? null : sum / total * math.sqrt(total);
 }
 
 /// Kills, attack errors and in-play attempts all count as attacks.
@@ -110,7 +115,7 @@ StatsReport computeStats(Iterable<VolleyMatch> matches, {int? setNumber}) {
 
     for (final e in m.events) {
       if (setNumber != null && e.setNumber != setNumber) continue;
-      if (e.isPoint) {
+      if (e.isRallyPoint) {
         t.totalRallies++;
         for (final id in e.rotation.toSet()) {
           r._mut(id).ralliesPlayed++;
@@ -128,7 +133,7 @@ StatsReport computeStats(Iterable<VolleyMatch> matches, {int? setNumber}) {
 
       // Every rally we serve is one serve by the player in position 1.
       final server = e.serverId;
-      if (e.isPoint && server != null) {
+      if (e.isRallyPoint && server != null) {
         t.serves++;
         r._mut(server).serves++;
       }

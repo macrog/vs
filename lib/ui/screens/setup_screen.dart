@@ -31,7 +31,13 @@ class _SetupScreenState extends State<SetupScreen> {
 
   List<Player> get _candidates {
     final team = _team;
-    return team == null ? const [] : StoreScope.read(context).candidatesFor(team);
+    if (team == null) return const [];
+    final store = StoreScope.read(context);
+    final candidates = store.candidatesFor(team);
+    final match = widget.match;
+    return match == null
+        ? candidates
+        : candidates.where((p) => !store.isPlayerDisqualified(match, p.id)).toList();
   }
 
   @override
@@ -45,9 +51,7 @@ class _SetupScreenState extends State<SetupScreen> {
       _teamId = m.teamId;
       final allowed = _candidates.map((p) => p.id).toSet();
       _settings = m.settings;
-      _lineup = [
-        for (final id in m.currentSet.startingLineup) allowed.contains(id) ? id : null,
-      ];
+      _lineup = [for (final id in m.currentSet.startingLineup) allowed.contains(id) ? id : null];
       _firstServer = m.currentSet.firstServer.other;
     } else {
       final lastTeam = store.matches.map((m) => m.teamId).firstOrNull;
@@ -85,8 +89,7 @@ class _SetupScreenState extends State<SetupScreen> {
     final team = _team;
     if (team == null) return;
     if (_lineup.contains(null)) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(S.lineupIncomplete)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(S.lineupIncomplete)));
       return;
     }
     final lineup = _lineup.whereType<String>().toList();
@@ -102,9 +105,8 @@ class _SetupScreenState extends State<SetupScreen> {
         firstServer: _firstServer,
         isHome: _isHome,
       );
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => LiveMatchScreen(matchId: match.id)),
-      );
+      Navigator.of(context)
+          .pushReplacement(MaterialPageRoute(builder: (_) => LiveMatchScreen(matchId: match.id)));
     } else {
       store.startNextSet(m, lineup: lineup, firstServer: _firstServer);
       Navigator.of(context).pop();
@@ -180,104 +182,106 @@ class _SetupScreenState extends State<SetupScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(m == null
-            ? S.newMatch
-            : S.setSetupTitle(setNumber, m.pointsToWinForSet(setNumber))),
+        title: Text(
+          m == null ? S.newMatch : S.setSetupTitle(setNumber, m.pointsToWinForSet(setNumber)),
+        ),
       ),
       body: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (m == null) ...[
-                  if (club.teams.isEmpty)
-                    Text(S.needTeam,
-                        style: TextStyle(color: Theme.of(context).colorScheme.error))
-                  else
-                    DropdownButtonFormField<String>(
-                      initialValue: _teamId,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: S.team,
-                        border: const OutlineInputBorder(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (m == null) ...[
+            if (club.teams.isEmpty)
+              Text(S.needTeam, style: TextStyle(color: Theme.of(context).colorScheme.error))
+            else
+              DropdownButtonFormField<String>(
+                initialValue: _teamId,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: S.team, border: const OutlineInputBorder()),
+                items: [
+                  for (final t in club.teams)
+                    DropdownMenuItem(
+                      value: t.id,
+                      child: Text(
+                        [
+                          t.name,
+                          if (club.categoryById(t.categoryId) case final c?) c.name,
+                        ].join(' · '),
                       ),
-                      items: [
-                        for (final t in club.teams)
-                          DropdownMenuItem(
-                            value: t.id,
-                            child: Text([
-                              t.name,
-                              if (club.categoryById(t.categoryId) case final c?) c.name,
-                            ].join(' · ')),
-                          ),
-                      ],
-                      onChanged: (v) => setState(() {
-                        _teamId = v;
-                        _lineup = _defaultLineup(_settings.playersOnCourt);
-                      }),
                     ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _opponent,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: InputDecoration(
-                      labelText: S.opponentName,
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  SegmentedButton<bool>(
-                    segments: [
-                      ButtonSegment(value: true, label: Text(S.home)),
-                      ButtonSegment(value: false, label: Text(S.away)),
-                    ],
-                    selected: {_isHome},
-                    onSelectionChanged: (v) => setState(() => _isHome = v.first),
-                  ),
-                  const SizedBox(height: 16),
-                  _rules(context),
-                ] else
-                  Text(StoreScope.read(context).matchTitle(m), style: text.titleLarge),
-                const SizedBox(height: 20),
-                if (team == null)
-                  const SizedBox.shrink()
-                else if (!enoughPlayers)
-                  Text(S.needPlayers(playerCount, _settings.playersOnCourt),
-                      style: TextStyle(color: Theme.of(context).colorScheme.error))
-                else ...[
-                  Text(S.startingRotation, style: text.titleSmall),
-                  const SizedBox(height: 8),
-                  LineupEditor(
-                    club: club,
-                    candidates: candidates,
-                    lineup: _lineup,
-                    onChanged: (l) => setState(() => _lineup = l),
-                  ),
                 ],
-                const SizedBox(height: 16),
-                Text(S.firstServe, style: text.titleSmall),
-                const SizedBox(height: 8),
-                SegmentedButton<Side>(
-                  segments: [
-                    ButtonSegment(value: Side.us, label: Text(team?.name ?? S.defaultTeamName)),
-                    ButtonSegment(
-                      value: Side.them,
-                      label: Text(m?.opponent ??
-                          (_opponent.text.trim().isEmpty
-                              ? S.opponentDefault
-                              : _opponent.text.trim())),
-                    ),
-                  ],
-                  selected: {_firstServer},
-                  onSelectionChanged: (v) => setState(() => _firstServer = v.first),
-                ),
-                const SizedBox(height: 24),
-                FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-                  onPressed: enoughPlayers ? _start : null,
-                  child: Text(m == null ? S.startMatch : S.startSet,
-                      style: const TextStyle(fontSize: 18)),
-                ),
-              ],
+                onChanged: (v) => setState(() {
+                  _teamId = v;
+                  _lineup = _defaultLineup(_settings.playersOnCourt);
+                }),
+              ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _opponent,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(
+                labelText: S.opponentName,
+                border: const OutlineInputBorder(),
+              ),
             ),
+            const SizedBox(height: 16),
+            SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(value: true, label: Text(S.home)),
+                ButtonSegment(value: false, label: Text(S.away)),
+              ],
+              selected: {_isHome},
+              onSelectionChanged: (v) => setState(() => _isHome = v.first),
+            ),
+            const SizedBox(height: 16),
+            _rules(context),
+          ] else
+            Text(StoreScope.read(context).matchTitle(m), style: text.titleLarge),
+          const SizedBox(height: 20),
+          if (team == null)
+            const SizedBox.shrink()
+          else if (!enoughPlayers)
+            Text(
+              S.needPlayers(playerCount, _settings.playersOnCourt),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            )
+          else ...[
+            Text(S.startingRotation, style: text.titleSmall),
+            const SizedBox(height: 8),
+            LineupEditor(
+              club: club,
+              candidates: candidates,
+              lineup: _lineup,
+              onChanged: (l) => setState(() => _lineup = l),
+            ),
+          ],
+          const SizedBox(height: 16),
+          Text(S.firstServe, style: text.titleSmall),
+          const SizedBox(height: 8),
+          SegmentedButton<Side>(
+            segments: [
+              ButtonSegment(value: Side.us, label: Text(team?.name ?? S.defaultTeamName)),
+              ButtonSegment(
+                value: Side.them,
+                label: Text(
+                  m?.opponent ??
+                      (_opponent.text.trim().isEmpty ? S.opponentDefault : _opponent.text.trim()),
+                ),
+              ),
+            ],
+            selected: {_firstServer},
+            onSelectionChanged: (v) => setState(() => _firstServer = v.first),
+          ),
+          const SizedBox(height: 24),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+            onPressed: enoughPlayers ? _start : null,
+            child: Text(
+              m == null ? S.startMatch : S.startSet,
+              style: const TextStyle(fontSize: 18),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
