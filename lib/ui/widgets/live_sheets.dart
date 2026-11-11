@@ -25,49 +25,61 @@ class OnCourtPlayerGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    return LayoutBuilder(builder: (context, c) {
-      final width = (c.maxWidth - 16) / 3;
-      return Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final pos in CourtDiagram.rowsFor(rotation.length).expand((r) => r))
-            SizedBox(
-              width: width,
-              height: 64,
-              child: Builder(builder: (context) {
-                final id = rotation[pos - 1];
-                final p = club.playerById(id);
-                final isSelected = selected.contains(id);
-                return Material(
-                  color: isSelected ? scheme.primaryContainer : scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(10),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () => onTap(id),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text('#${p?.number ?? '?'}',
-                              style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                          Text(
-                            '${p?.name ?? S.unknownPlayer} · ${S.positionShort(pos)}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.bodySmall,
+    return LayoutBuilder(
+      builder: (context, c) {
+        final width = (c.maxWidth - 16) / 3;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final pos in CourtDiagram.rowsFor(
+              rotation.length,
+            ).expand((r) => r))
+              SizedBox(
+                width: width,
+                height: 64,
+                child: Builder(
+                  builder: (context) {
+                    final id = rotation[pos - 1];
+                    final p = club.playerById(id);
+                    final isSelected = selected.contains(id);
+                    return Material(
+                      color: isSelected
+                          ? scheme.primaryContainer
+                          : scheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(10),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => onTap(id),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                '#${p?.number ?? '?'}',
+                                style: text.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Text(
+                                '${p?.name ?? S.unknownPlayer} · ${S.positionShort(pos)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.bodySmall,
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                );
-              }),
-            ),
-        ],
-      );
-    });
+                    );
+                  },
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -172,12 +184,50 @@ Future<({String outId, String inId})?> showSubstitutionSheet(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (ctx) => _SubstitutionSheet(club: club, rotation: rotation, bench: bench),
+    builder: (ctx) =>
+        _SubstitutionSheet(club: club, rotation: rotation, bench: bench),
+  );
+}
+
+Future<({String outId, String inId})?> showLiberoExchangeSheet(
+  BuildContext context, {
+  required Club club,
+  required List<({String outId, String inId})> exchanges,
+}) {
+  return showModalBottomSheet<({String outId, String inId})>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          Text(S.liberoExchange, style: Theme.of(ctx).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          for (final exchange in exchanges)
+            ListTile(
+              leading: const Icon(Icons.sync_alt),
+              title: Text(
+                S.liberoExchangeEvent(
+                  club.playerById(exchange.inId)?.label ?? S.unknownPlayer,
+                  club.playerById(exchange.outId)?.label ?? S.unknownPlayer,
+                ),
+              ),
+              onTap: () => Navigator.pop(ctx, exchange),
+            ),
+          if (exchanges.isEmpty) Text(S.noLiberoExchange),
+        ],
+      ),
+    ),
   );
 }
 
 class _SubstitutionSheet extends StatefulWidget {
-  const _SubstitutionSheet({required this.club, required this.rotation, required this.bench});
+  const _SubstitutionSheet({
+    required this.club,
+    required this.rotation,
+    required this.bench,
+  });
 
   final Club club;
   final List<String> rotation;
@@ -216,29 +266,40 @@ class _SubstitutionSheetState extends State<_SubstitutionSheet> {
             if (widget.bench.isEmpty)
               Text(S.noBench)
             else
-              LayoutBuilder(builder: (context, c) {
-                final width = (c.maxWidth - 16) / 3;
-                return Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final p in widget.bench)
-                      SizedBox(
-                        width: width,
-                        child: FilledButton.tonal(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(56),
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
+              LayoutBuilder(
+                builder: (context, c) {
+                  final width = (c.maxWidth - 16) / 3;
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final p in widget.bench)
+                        SizedBox(
+                          width: width,
+                          child: FilledButton.tonal(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(56),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                            ),
+                            onPressed: out == null
+                                ? null
+                                : () => Navigator.pop(context, (
+                                    outId: out,
+                                    inId: p.id,
+                                  )),
+                            child: Text(
+                              p.label,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                            ),
                           ),
-                          onPressed: out == null
-                              ? null
-                              : () => Navigator.pop(context, (outId: out, inId: p.id)),
-                          child: Text(p.label, textAlign: TextAlign.center, maxLines: 2),
                         ),
-                      ),
-                  ],
-                );
-              }),
+                    ],
+                  );
+                },
+              ),
           ],
         ),
       ),
@@ -306,7 +367,11 @@ Future<({String playerId, int rating})?> showReceptionSheet(
 }
 
 class _ReceptionSheet extends StatefulWidget {
-  const _ReceptionSheet({required this.club, required this.rotation, this.initialPlayerId});
+  const _ReceptionSheet({
+    required this.club,
+    required this.rotation,
+    this.initialPlayerId,
+  });
 
   final Club club;
   final List<String> rotation;
@@ -346,7 +411,10 @@ class _ReceptionSheetState extends State<_ReceptionSheet> {
                   rating: r,
                   onTap: player == null
                       ? null
-                      : () => Navigator.pop(context, (playerId: player, rating: r)),
+                      : () => Navigator.pop(context, (
+                          playerId: player,
+                          rating: r,
+                        )),
                 ),
               ),
           ],
@@ -383,8 +451,10 @@ Future<PlayerAction?> showPlayerActionSheet(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('${player?.label ?? S.unknownPlayer} · ${S.positionShort(position)}',
-                  style: text.titleLarge),
+              Text(
+                '${player?.label ?? S.unknownPlayer} · ${S.positionShort(position)}',
+                style: text.titleLarge,
+              ),
               if (canReceive) ...[
                 const SizedBox(height: 12),
                 Text(S.reception, style: text.titleSmall),
@@ -487,9 +557,13 @@ class _ActionButton extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(label,
-                          style: text.titleMedium
-                              ?.copyWith(color: color, fontWeight: FontWeight.bold)),
+                      Text(
+                        label,
+                        style: text.titleMedium?.copyWith(
+                          color: color,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       Text(hint, style: text.bodySmall),
                     ],
                   ),
@@ -522,9 +596,14 @@ class _CompactRating extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text('$rating',
-                  style: const TextStyle(
-                      fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+              Text(
+                '$rating',
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
               Text(
                 S.ratingTitle(rating),
                 maxLines: 1,
@@ -559,19 +638,29 @@ class _RatingButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
             children: [
-              Text('$rating',
-                  style: text.displaySmall?.copyWith(
-                      color: Colors.white, fontWeight: FontWeight.bold)),
+              Text(
+                '$rating',
+                style: text.displaySmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(S.ratingTitle(rating),
-                        style: text.titleMedium?.copyWith(
-                            color: Colors.white, fontWeight: FontWeight.bold)),
-                    Text(S.ratingDescription(rating),
-                        style: text.bodySmall?.copyWith(color: Colors.white)),
+                    Text(
+                      S.ratingTitle(rating),
+                      style: text.titleMedium?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      S.ratingDescription(rating),
+                      style: text.bodySmall?.copyWith(color: Colors.white),
+                    ),
                   ],
                 ),
               ),

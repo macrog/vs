@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../l10n/strings.dart';
 import '../../logic/match_engine.dart';
 import '../../models/enums.dart';
-import '../../models/match_event.dart';
 import '../../models/team.dart';
 import '../theme.dart';
 
@@ -71,8 +70,7 @@ class PointHistory extends StatelessWidget {
     if (points.isEmpty && timeouts.isEmpty && cards.isEmpty) return Text(S.noEvents);
     final theme = Theme.of(context);
     final colors = StatColors.of(context);
-    final hasMarkers = timeouts.isNotEmpty || cards.isNotEmpty;
-    final scores = [if (hasMarkers) const Score(0, 0), for (final p in points) p.score];
+    final entries = setHistoryEntries(points, timeouts, cards);
 
     final inRun = List<bool>.filled(points.length, false);
     if (points.isNotEmpty) {
@@ -107,36 +105,32 @@ class PointHistory extends StatelessWidget {
       final color = colors.side(side);
       return Row(
         children: [
-          for (final (i, score) in scores.indexed)
+          for (final entry in entries)
             Container(
               width: _cell,
               height: _row,
               alignment: Alignment.center,
-              color: i > 0 && points[i - 1].winner == side && inRun[i - 1]
+              color: entry.point != null && entry.point!.winner == side && inRun[entry.pointIndex!]
                   ? color.withValues(alpha: 0.15)
                   : null,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (i > 0 && points[i - 1].winner == side)
+                  if (entry.point case final point? when point.winner == side)
                     Text(
-                      '${side == Side.us ? score.us : score.them}',
+                      '${side == Side.us ? point.score.us : point.score.them}',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: color,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                  for (final timeout in timeouts.where(
-                    (event) => event.score == score && event.side == side,
-                  ))
+                  if (entry.timeout case final timeout? when timeout.side == side)
                     Tooltip(
                       message: S.timeoutFor(side == Side.us ? teamName : opponent),
                       child: Icon(Icons.access_time, size: 16, color: colors.side(timeout.side)),
                     ),
-                  for (final card in cards.where(
-                    (event) => event.score == score && event.side == side,
-                  ))
+                  if (entry.card case final card? when card.side == side)
                     Tooltip(
                       message: S.cardEvent(switch (card.type) {
                         CardType.yellow => S.yellowCard,

@@ -1,5 +1,14 @@
 enum AppThemeKind { classic, soft, highContrast }
 
+enum PlayerRole {
+  setter,
+  outsideHitter,
+  oppositeHitter,
+  middleBlocker,
+  libero,
+  defensiveSpecialist,
+}
+
 enum Side {
   us,
   them;
@@ -9,7 +18,16 @@ enum Side {
 
 /// [attack] is an attack attempt that kept the ball in play (no point).
 /// [positionSwap] corrects a wrong lineup: two on-court players trade positions.
-enum EventKind { reception, point, substitution, attack, positionSwap, timeout, card }
+enum EventKind {
+  reception,
+  point,
+  substitution,
+  liberoSubstitution,
+  attack,
+  positionSwap,
+  timeout,
+  card,
+}
 
 enum CardType { yellow, red, expulsion, disqualification }
 

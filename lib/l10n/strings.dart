@@ -6,7 +6,9 @@ enum AppLanguage { en, es }
 
 /// Device language when supported, otherwise Spanish.
 AppLanguage deviceLanguage() =>
-    PlatformDispatcher.instance.locale.languageCode == 'en' ? AppLanguage.en : AppLanguage.es;
+    PlatformDispatcher.instance.locale.languageCode == 'en'
+    ? AppLanguage.en
+    : AppLanguage.es;
 
 /// All user-facing text, in English and Spanish. [lang] is set by the store.
 class S {
@@ -44,21 +46,65 @@ class S {
   static String get playerName => _t('Name', 'Nombre');
   static String get jerseyNumber => _t('Jersey number', 'Dorsal');
   static String get birthYear => _t('Birth year', 'Año de nacimiento');
-  static String get birthYearInvalid =>
-      _t('Enter a valid year (e.g. 2015)', 'Introduce un año válido (p. ej. 2015)');
-  static String get defaultPosition => _t('Default starting position', 'Posición inicial habitual');
+  static String get birthYearInvalid => _t(
+    'Enter a valid year (e.g. 2015)',
+    'Introduce un año válido (p. ej. 2015)',
+  );
+  static String get defaultPosition =>
+      _t('Default starting position', 'Posición inicial habitual');
+  static String get playerRole => _t('Player role', 'Rol del jugador');
+  static String playerRoleName(PlayerRole role) => switch (role) {
+    PlayerRole.setter => _t('Setter', 'Colocador/a'),
+    PlayerRole.outsideHitter => _t('Outside hitter', 'Receptor/a-atacante'),
+    PlayerRole.oppositeHitter => _t('Opposite hitter', 'Opuesto/a'),
+    PlayerRole.middleBlocker => _t('Middle blocker', 'Central'),
+    PlayerRole.libero => _t('Libero', 'Líbero'),
+    PlayerRole.defensiveSpecialist => _t(
+      'Defensive specialist',
+      'Especialista defensivo/a',
+    ),
+  };
+  static String playerRoleDescription(PlayerRole role) => switch (role) {
+    PlayerRole.setter => _t(
+      'Offensive playmaker who delivers the second ball to attackers.',
+      'Organiza el ataque y da el segundo toque a los atacantes.',
+    ),
+    PlayerRole.outsideHitter => _t(
+      'Left-side attacker who also handles serve receive.',
+      'Atacante por la izquierda que también recibe el saque.',
+    ),
+    PlayerRole.oppositeHitter => _t(
+      'Right-side attacker who blocks the opponent’s outside hitter.',
+      'Atacante por la derecha que bloquea al receptor-atacante rival.',
+    ),
+    PlayerRole.middleBlocker => _t(
+      'Anchors the block at the net and runs quick attacks.',
+      'Referente del bloqueo y atacante de primer tiempo.',
+    ),
+    PlayerRole.libero => _t(
+      'Back-row defender focused on passing and digging.',
+      'Defensor/a zaguero/a especializado/a en recepción y defensa.',
+    ),
+    PlayerRole.defensiveSpecialist => _t(
+      'Back-row substitute used to strengthen passing and defense.',
+      'Suplente zaguero/a para reforzar la recepción y la defensa.',
+    ),
+  };
   static String get none => _t('None', 'Ninguna');
   static String get nameRequired => _t('Enter a name', 'Introduce un nombre');
-  static String get numberInvalid => _t('Enter a jersey number', 'Introduce un dorsal');
+  static String get numberInvalid =>
+      _t('Enter a jersey number', 'Introduce un dorsal');
   static String get noPlayers => _t(
     'No players yet. Add the players of your club.',
     'Aún no hay jugadores. Añade los jugadores de tu club.',
   );
   static String get archived => _t('(archived)', '(archivado)');
-  static String get unknownPlayer => _t('Unknown player', 'Jugador desconocido');
+  static String get unknownPlayer =>
+      _t('Unknown player', 'Jugador desconocido');
   static String get noCategory => _t('No category', 'Sin categoría');
   static String ageYears(int age) => _t('$age years', '$age años');
-  static String removePlayerQ(String name) => _t('Remove $name?', '¿Eliminar a $name?');
+  static String removePlayerQ(String name) =>
+      _t('Remove $name?', '¿Eliminar a $name?');
   static String get removePlayerUsed => _t(
     'This player appears in recorded matches, so they will be archived and their statistics kept.',
     'Este jugador aparece en partidos registrados, así que se archivará y se conservarán sus estadísticas.',
@@ -66,9 +112,12 @@ class S {
   static String defaultPositionLabel(int? p) => p == null
       ? _t('No default position', 'Sin posición habitual')
       : _t('Default: ${positionName(p)}', 'Habitual: ${positionName(p)}');
-  static String get updateCategories => _t('Update categories', 'Actualizar categorías');
-  static String get updateCategoriesQ =>
-      _t('Update categories for all players?', '¿Actualizar la categoría de todos los jugadores?');
+  static String get updateCategories =>
+      _t('Update categories', 'Actualizar categorías');
+  static String get updateCategoriesQ => _t(
+    'Update categories for all players?',
+    '¿Actualizar la categoría de todos los jugadores?',
+  );
   static String updateCategoriesBody(int year) => _t(
     'Each player\'s category will be recalculated as $year − birth year. Do this when the new season starts (usually September).',
     'La categoría de cada jugador se recalculará como $year − año de nacimiento. Hazlo al empezar la nueva temporada (normalmente en septiembre).',
@@ -86,13 +135,15 @@ class S {
   static String get teamName => _t('Team name', 'Nombre del equipo');
   static String get team => _t('Team', 'Equipo');
   static String get category => _t('Category', 'Categoría');
-  static String get openCategory => _t('No category (open)', 'Sin categoría (abierto)');
+  static String get openCategory =>
+      _t('No category (open)', 'Sin categoría (abierto)');
   static String get noTeams => _t(
     'No teams yet. Create a team and pick its players.',
     'Aún no hay equipos. Crea un equipo y elige sus jugadores.',
   );
   static String teamPlayersCount(int n) => _t('$n players', '$n jugadores');
-  static String get teamPlayers => _t('Players in this team', 'Jugadores del equipo');
+  static String get teamPlayers =>
+      _t('Players in this team', 'Jugadores del equipo');
   static String get teamPlayersHint => _t(
     'Players can play in their own category or an older one, never a younger one.',
     'Un jugador puede jugar en su categoría o en una superior, nunca en una inferior.',
@@ -105,13 +156,16 @@ class S {
     'No longer eligible for this category – will not be offered for matches',
     'Ya no es elegible para esta categoría – no aparecerá en los partidos',
   );
-  static String deleteTeamQ(String name) => _t('Delete team $name?', '¿Eliminar el equipo $name?');
+  static String deleteTeamQ(String name) =>
+      _t('Delete team $name?', '¿Eliminar el equipo $name?');
   static String get teamHasMatches => _t(
     'This team has recorded matches and cannot be deleted.',
     'Este equipo tiene partidos registrados y no se puede eliminar.',
   );
-  static String get needTeam =>
-      _t('Create a team first in the Teams tab.', 'Primero crea un equipo en la pestaña Equipos.');
+  static String get needTeam => _t(
+    'Create a team first in the Teams tab.',
+    'Primero crea un equipo en la pestaña Equipos.',
+  );
   static String needPlayers(int have, [int need = 6]) => _t(
     'This team needs at least $need eligible players for this match (it has $have).',
     'Este equipo necesita al menos $need jugadores elegibles para este partido (tiene $have).',
@@ -119,7 +173,8 @@ class S {
 
   // Settings
   static String get language => _t('Language', 'Idioma');
-  static String get deviceLanguageLabel => _t('Device language', 'Idioma del dispositivo');
+  static String get deviceLanguageLabel =>
+      _t('Device language', 'Idioma del dispositivo');
   static String languageName(AppLanguage l) => switch (l) {
     AppLanguage.en => 'English',
     AppLanguage.es => 'Español',
@@ -141,7 +196,8 @@ class S {
   static String get minAge => _t('Minimum age', 'Edad mínima');
   static String get maxAge =>
       _t('Maximum age (empty = no limit)', 'Edad máxima (vacío = sin límite)');
-  static String get ageInvalid => _t('Enter a valid age', 'Introduce una edad válida');
+  static String get ageInvalid =>
+      _t('Enter a valid age', 'Introduce una edad válida');
   static String get ageRangeInvalid => _t(
     'Maximum age must be at least the minimum age',
     'La edad máxima debe ser mayor o igual que la mínima',
@@ -155,7 +211,8 @@ class S {
   static String yearsRange(String label) => _t('$label years', '$label años');
 
   // Account
-  static String get continueWithGoogle => _t('Continue with Google', 'Continuar con Google');
+  static String get continueWithGoogle =>
+      _t('Continue with Google', 'Continuar con Google');
   static String get signInHint => _t(
     'Sign in to keep your players, teams and matches in your account. Recording still works without a connection.',
     'Inicia sesión para guardar tus jugadores, equipos y partidos en tu cuenta. Puedes seguir registrando sin conexión.',
@@ -184,7 +241,8 @@ class S {
     'Algunos cambios aún no se han subido. Conéctate a internet e inténtalo de nuevo.',
   );
   static String get deleteAccount => _t('Delete account', 'Eliminar cuenta');
-  static String get deleteAccountQ => _t('Delete your account?', '¿Eliminar tu cuenta?');
+  static String get deleteAccountQ =>
+      _t('Delete your account?', '¿Eliminar tu cuenta?');
   static String get deleteAccountBody => _t(
     'All your players, teams, matches and settings will be deleted for good. You\'ll be asked to confirm your account first.',
     'Se eliminarán para siempre todos tus jugadores, equipos, partidos y ajustes. Antes tendrás que confirmar tu cuenta.',
@@ -202,12 +260,16 @@ class S {
   static String get hidePassword => _t('Hide password', 'Ocultar contraseña');
   static String get signIn => _t('Sign in', 'Iniciar sesión');
   static String get createAccount => _t('Create account', 'Crear cuenta');
-  static String get forgotPassword => _t('Forgot password?', '¿Has olvidado la contraseña?');
-  static String get emailInvalid => _t('Enter a valid email', 'Introduce un correo válido');
-  static String get passwordRequired => _t('Enter your password', 'Introduce tu contraseña');
+  static String get forgotPassword =>
+      _t('Forgot password?', '¿Has olvidado la contraseña?');
+  static String get emailInvalid =>
+      _t('Enter a valid email', 'Introduce un correo válido');
+  static String get passwordRequired =>
+      _t('Enter your password', 'Introduce tu contraseña');
   static String get wrongCredentials =>
       _t('Wrong email or password.', 'Correo o contraseña incorrectos.');
-  static String get wrongPassword => _t('Wrong password.', 'Contraseña incorrecta.');
+  static String get wrongPassword =>
+      _t('Wrong password.', 'Contraseña incorrecta.');
   static String get emailInUse => _t(
     'This email already has an account. Sign in, or use Continue with Google.',
     'Este correo ya tiene una cuenta. Inicia sesión o usa Continuar con Google.',
@@ -235,7 +297,8 @@ class S {
   static String signedInWith({required bool google}) => google
       ? _t('Signed in with Google.', 'Sesión iniciada con Google.')
       : _t('Signed in with email.', 'Sesión iniciada con correo.');
-  static String get confirmEmail => _t('Confirm your email', 'Confirma tu correo');
+  static String get confirmEmail =>
+      _t('Confirm your email', 'Confirma tu correo');
   static String confirmEmailHint(String email) => _t(
     'We sent a link to $email. Check your spam folder too.',
     'Hemos enviado un enlace a $email. Revisa también la carpeta de spam.',
@@ -243,7 +306,8 @@ class S {
   static String get resend => _t('Resend', 'Reenviar');
   static String get verificationSent =>
       _t('Confirmation email sent.', 'Correo de confirmación enviado.');
-  static String get changePassword => _t('Change password', 'Cambiar contraseña');
+  static String get changePassword =>
+      _t('Change password', 'Cambiar contraseña');
   static String get changePasswordHint => _t(
     'We\'ll email you a link to choose a new one.',
     'Te enviaremos un enlace para elegir una nueva.',
@@ -276,34 +340,49 @@ class S {
   static String get away => _t('Away', 'Visitante');
   static String bestOf(int setsToWin) =>
       _t('Best of ${setsToWin * 2 - 1}', 'Al mejor de ${setsToWin * 2 - 1}');
-  static String get startingRotation => _t('Starting rotation', 'Rotación inicial');
-  static String get tapToAssign =>
-      _t('Tap a position to assign a player.', 'Toca una posición para asignar un jugador.');
+  static String get startingRotation =>
+      _t('Starting rotation', 'Rotación inicial');
+  static String get tapToAssign => _t(
+    'Tap a position to assign a player.',
+    'Toca una posición para asignar un jugador.',
+  );
   static String get emptySlot => _t('Tap to assign', 'Toca para asignar');
-  static String assignTo(String position) => _t('Assign to $position', 'Asignar a $position');
-  static String currentlyAt(String position) => _t('Currently at $position', 'Ahora en $position');
+  static String assignTo(String position) =>
+      _t('Assign to $position', 'Asignar a $position');
+  static String currentlyAt(String position) =>
+      _t('Currently at $position', 'Ahora en $position');
   static String get rotate => _t('Rotate', 'Rotar');
   static String get firstServe => _t('First serve', 'Primer saque');
   static String get startMatch => _t('Start match', 'Empezar partido');
   static String get startSet => _t('Start set', 'Empezar set');
   static String setSetupTitle(int n, int points) =>
       _t('Set $n (to $points points)', 'Set $n (a $points puntos)');
-  static String get lineupIncomplete =>
-      _t('Assign a player to every position.', 'Asigna un jugador a cada posición.');
+  static String get lineupIncomplete => _t(
+    'Assign a player to every position.',
+    'Asigna un jugador a cada posición.',
+  );
 
   // Match rules
   static String get matchRules => _t('Match rules', 'Reglas del partido');
   static String get setsToWin => _t('Sets to win', 'Sets para ganar');
-  static String get playersOnCourt => _t('Players on court', 'Jugadores en pista');
+  static String get playersOnCourt =>
+      _t('Players on court', 'Jugadores en pista');
   static String get pointsPerSet => _t('Points per set', 'Puntos por set');
-  static String get pointsLastSet => _t('Points in deciding set', 'Puntos en el set decisivo');
+  static String get pointsLastSet =>
+      _t('Points in deciding set', 'Puntos en el set decisivo');
   static String get maxSubs => _t('Substitutions per set', 'Cambios por set');
   static String get noLimit => _t('No limit', 'Sin límite');
   static String get winByTwo => _t(
     'Every set needs a two-point lead to be won.',
     'Para ganar un set hace falta una ventaja de dos puntos.',
   );
-  static String rulesSummary(int setsToWin, int players, int points, int lastPoints, int subs) => [
+  static String rulesSummary(
+    int setsToWin,
+    int players,
+    int points,
+    int lastPoints,
+    int subs,
+  ) => [
     bestOf(setsToWin),
     _t('$players players', '$players jugadores'),
     setsToWin > 1
@@ -319,6 +398,19 @@ class S {
 
   // Substitutions
   static String get substitution => _t('Substitution', 'Cambio');
+  static String get liberoExchange => _t('Libero exchange', 'Cambio de líbero');
+  static String liberoExchangeEvent(String playerIn, String playerOut) => _t(
+    'Libero exchange: $playerIn for $playerOut',
+    'Cambio de líbero: entra $playerIn por $playerOut',
+  );
+  static String get noLiberoExchange => _t(
+    'No eligible libero exchanges are available.',
+    'No hay cambios de líbero disponibles.',
+  );
+  static String get liberoMustLeaveFrontRow => _t(
+    'Exchange the libero out before continuing; liberos cannot play front row.',
+    'Sustituye al líbero antes de continuar; no puede jugar en primera línea.',
+  );
   static String subCount(int n, int max) => max == 0 ? '$n' : '$n/$max';
   static String get playerOut => _t('Player going out', 'Jugador que sale');
   static String get playerIn => _t('Player coming in', 'Jugador que entra');
@@ -330,14 +422,20 @@ class S {
     'Substitution limit reached for this set.',
     'Se ha alcanzado el límite de cambios de este set.',
   );
-  static String get subDuringRally =>
-      _t('Finish the rally before substituting.', 'Termina la jugada antes de hacer un cambio.');
-  static String substitutionEvent(String playerIn, String playerOut) =>
-      _t('Substitution: $playerIn in for $playerOut', 'Cambio: entra $playerIn por $playerOut');
+  static String get subDuringRally => _t(
+    'Finish the rally before substituting.',
+    'Termina la jugada antes de hacer un cambio.',
+  );
+  static String substitutionEvent(String playerIn, String playerOut) => _t(
+    'Substitution: $playerIn in for $playerOut',
+    'Cambio: entra $playerIn por $playerOut',
+  );
 
   // Decided set
-  static String setDecided(String team, int n, int us, int them) =>
-      _t('$team won set $n ($us–$them)', '$team ha ganado el set $n ($us–$them)');
+  static String setDecided(String team, int n, int us, int them) => _t(
+    '$team won set $n ($us–$them)',
+    '$team ha ganado el set $n ($us–$them)',
+  );
   static String get setDecidedHint => _t(
     'Scoring is locked. End the set, or undo if the last point was a mistake.',
     'El marcador está bloqueado. Termina el set o deshaz si el último punto fue un error.',
@@ -356,8 +454,10 @@ class S {
   static String get yellowCard => _t('Yellow card', 'Tarjeta amarilla');
   static String get redCard => _t('Red card', 'Tarjeta roja');
   static String get expulsion => _t('Expulsion', 'Expulsión');
-  static String get disqualification => _t('Disqualification', 'Descalificación');
-  static String get cardTeamWarning => _t('Team warning; no point', 'Aviso al equipo; sin punto');
+  static String get disqualification =>
+      _t('Disqualification', 'Descalificación');
+  static String get cardTeamWarning =>
+      _t('Team warning; no point', 'Aviso al equipo; sin punto');
   static String get cardPointPenalty =>
       _t('Point to opponent; opponent serves', 'Punto y saque para el rival');
   static String get excludedRestOfSet =>
@@ -368,17 +468,22 @@ class S {
       _t('Yellow and red held separately', 'Amarilla y roja por separado');
   static String get disqualificationCardDetail =>
       _t('Yellow and red held together', 'Amarilla y roja juntas');
-  static String cardFor(String card, String target) => _t('$card · $target', '$card · $target');
+  static String cardFor(String card, String target) =>
+      _t('$card · $target', '$card · $target');
   static String get ourPlayer => _t('Our player', 'Jugador de nuestro equipo');
   static String get opponentPlayer => _t('Opponent player', 'Jugador rival');
-  static String get chooseReplacement => _t('Choose a replacement', 'Elige un reemplazo');
-  static String cardEvent(String card, String target) => _t('$card: $target', '$card: $target');
+  static String get chooseReplacement =>
+      _t('Choose a replacement', 'Elige un reemplazo');
+  static String cardEvent(String card, String target) =>
+      _t('$card: $target', '$card: $target');
   static String get cardMarkers => _t('Cards', 'Tarjetas');
   static String recordTimeoutFor(String team) =>
       _t('Record timeout for $team', 'Registrar tiempo muerto para $team');
-  static String timeoutFor(String team) => _t('$team timeout', 'Tiempo muerto: $team');
+  static String timeoutFor(String team) =>
+      _t('$team timeout', 'Tiempo muerto: $team');
   static String get timeouts => _t('T/O', 'T/M');
-  static String get recordReception => _t('Record reception', 'Registrar recepción');
+  static String get recordReception =>
+      _t('Record reception', 'Registrar recepción');
   static String get receptionHint => _t(
     'Opponent serving: tap a player on the court to rate the reception. Long-press a player to swap positions.',
     'Saca el rival: toca un jugador en la pista para valorar la recepción. Mantén pulsado para intercambiar posiciones.',
@@ -387,9 +492,12 @@ class S {
     'Tap a player on the court to record an attack or a block. Long-press to swap positions.',
     'Toca un jugador en la pista para registrar un ataque o un bloqueo. Mantén pulsado para intercambiar posiciones.',
   );
-  static String get swapTitle => _t('Swap positions', 'Intercambiar posiciones');
-  static String swapWith(String player, String position) =>
-      _t('Swap $player ($position) with:', 'Intercambiar a $player ($position) con:');
+  static String get swapTitle =>
+      _t('Swap positions', 'Intercambiar posiciones');
+  static String swapWith(String player, String position) => _t(
+    'Swap $player ($position) with:',
+    'Intercambiar a $player ($position) con:',
+  );
   static String get swapHint => _t(
     'Fixes a wrong lineup from now on. Points already recorded keep their positions.',
     'Corrige una alineación errónea desde ahora. Los puntos ya registrados mantienen sus posiciones.',
@@ -401,7 +509,8 @@ class S {
   static String undone(String what) => _t('Undone: $what', 'Deshecho: $what');
   static String get endSet => _t('End set', 'Terminar set');
   static String get finishMatch => _t('Finish match', 'Terminar partido');
-  static String get eventHistory => _t('Event history', 'Historial de acciones');
+  static String get eventHistory =>
+      _t('Event history', 'Historial de acciones');
   static String get noEvents => _t('No events yet.', 'Aún no hay acciones.');
   static String get allPlayers => _t('All players', 'Todos los jugadores');
   static String get noPlayerEvents =>
@@ -414,15 +523,18 @@ class S {
   );
   static String setOver(int n, int us, int them) =>
       _t('Set $n finished $us–$them.', 'Set $n terminado $us–$them.');
-  static String viewSetStats(int n) => _t('Set $n statistics', 'Estadísticas del set $n');
+  static String viewSetStats(int n) =>
+      _t('Set $n statistics', 'Estadísticas del set $n');
   static String get statistics => _t('Statistics', 'Estadísticas');
   static String get wholeMatch => _t('Whole match', 'Partido completo');
   static String get bySet => _t('By set', 'Por set');
-  static String get pointHistory => _t('Point history', 'Evolución del marcador');
-  static String longestRuns(String us, int usRun, String them, int themRun) => _t(
-    'Longest run: $us $usRun · $them $themRun',
-    'Racha más larga: $us $usRun · $them $themRun',
-  );
+  static String get pointHistory =>
+      _t('Point history', 'Evolución del marcador');
+  static String longestRuns(String us, int usRun, String them, int themRun) =>
+      _t(
+        'Longest run: $us $usRun · $them $themRun',
+        'Racha más larga: $us $usRun · $them $themRun',
+      );
   static String get rotations => _t('Rotations', 'Rotaciones');
   static String get bestRotation => _t('Best rotation', 'Mejor rotación');
   static String get worstRotation => _t('Worst rotation', 'Peor rotación');
@@ -444,7 +556,8 @@ class S {
     'Ended the set by mistake? Undo reopens it.',
     '¿Terminaste el set por error? Deshacer lo reabre.',
   );
-  static String get finishMatchQ => _t('Finish match?', '¿Terminar el partido?');
+  static String get finishMatchQ =>
+      _t('Finish match?', '¿Terminar el partido?');
   static String get finishMatchBody => _t(
     'The match becomes read-only. You can review it any time under Matches.',
     'El partido pasará a ser de solo lectura. Puedes revisarlo cuando quieras en Partidos.',
@@ -453,20 +566,27 @@ class S {
       _t('$team won the match.', '$team ha ganado el partido.');
   static String get selectPlayer =>
       _t('Select the player (optional)', 'Elige el jugador (opcional)');
-  static String get selectPlayers =>
-      _t('Select the blocker(s) (optional)', 'Elige el/los bloqueador(es) (opcional)');
+  static String get selectPlayers => _t(
+    'Select the blocker(s) (optional)',
+    'Elige el/los bloqueador(es) (opcional)',
+  );
   static String get noPlayer => _t('No player', 'Sin jugador');
-  static String get whoReceived => _t('Who received the serve?', '¿Quién recibió el saque?');
+  static String get whoReceived =>
+      _t('Who received the serve?', '¿Quién recibió el saque?');
   static String get reception => _t('Reception', 'Recepción');
   static String get attack => _t('Attack', 'Ataque');
   static String get block => _t('Block', 'Bloqueo');
-  static String get attackAttempt => _t('Attack – ball in play', 'Ataque – balón en juego');
+  static String get attackAttempt =>
+      _t('Attack – ball in play', 'Ataque – balón en juego');
   static String get attackAttemptHint =>
       _t('No point, rally continues', 'Sin punto, la jugada sigue');
   static String get killHint => _t('Point for us', 'Punto para nosotros');
-  static String get attackErrorHint =>
-      _t('Out / blocked – point for the opponent', 'Fuera / bloqueado – punto para el rival');
-  static String get blockHint => _t('Block point for us', 'Punto de bloqueo para nosotros');
+  static String get attackErrorHint => _t(
+    'Out / blocked – point for the opponent',
+    'Fuera / bloqueado – punto para el rival',
+  );
+  static String get blockHint =>
+      _t('Block point for us', 'Punto de bloqueo para nosotros');
 
   // Reception ratings
   static String ratingTitle(int r) => switch (r) {
@@ -480,7 +600,10 @@ class S {
       'To the setter target, all attack options.',
       'Al colocador, todas las opciones de ataque.',
     ),
-    2 => _t('Setter can attack, some options limited.', 'Se puede atacar, con opciones limitadas.'),
+    2 => _t(
+      'Setter can attack, some options limited.',
+      'Se puede atacar, con opciones limitadas.',
+    ),
     1 => _t(
       'Setter moves a lot / out of system, high ball.',
       'El colocador se desplaza mucho / fuera de sistema, bola alta.',
@@ -496,12 +619,24 @@ class S {
     PointType.attackKill => _t('Attack kill', 'Punto de ataque'),
     PointType.blockPoint => _t('Block point', 'Punto de bloqueo'),
     PointType.serviceAce => _t('Service ace', 'Ace'),
-    PointType.oppAttackError => _t('Opponent attack error', 'Error de ataque rival'),
-    PointType.oppServiceError => _t('Opponent service error', 'Error de saque rival'),
+    PointType.oppAttackError => _t(
+      'Opponent attack error',
+      'Error de ataque rival',
+    ),
+    PointType.oppServiceError => _t(
+      'Opponent service error',
+      'Error de saque rival',
+    ),
     PointType.oppOtherError => _t('Opponent other error', 'Otro error rival'),
     PointType.unknownWon => _t('Other / unknown', 'Otro / desconocido'),
-    PointType.oppAttackKill => _t('Opponent attack kill', 'Punto de ataque rival'),
-    PointType.oppBlockPoint => _t('Opponent block point', 'Punto de bloqueo rival'),
+    PointType.oppAttackKill => _t(
+      'Opponent attack kill',
+      'Punto de ataque rival',
+    ),
+    PointType.oppBlockPoint => _t(
+      'Opponent block point',
+      'Punto de bloqueo rival',
+    ),
     PointType.blockOut => _t(
       'Block out (their attack off our block)',
       'Bloqueo fuera (su ataque toca nuestro bloqueo)',
@@ -509,14 +644,18 @@ class S {
     PointType.oppServiceAce => _t('Opponent service ace', 'Ace rival'),
     PointType.attackError => _t('Our attack error', 'Error de ataque nuestro'),
     PointType.serviceError => _t('Our service error', 'Error de saque nuestro'),
-    PointType.receptionError => _t('Our reception error', 'Error de recepción nuestro'),
+    PointType.receptionError => _t(
+      'Our reception error',
+      'Error de recepción nuestro',
+    ),
     PointType.otherError => _t('Our other error', 'Otro error nuestro'),
     PointType.unknownLost => _t('Other / unknown', 'Otro / desconocido'),
   };
 
   /// Live outcome buttons; the Our point / Their point heading says who won.
   static String pointTypeShort(PointType t) => switch (t) {
-    PointType.attackKill || PointType.oppAttackKill => _t('Kill', 'Punto ataq.'),
+    PointType.attackKill ||
+    PointType.oppAttackKill => _t('Kill', 'Punto ataq.'),
     PointType.blockPoint || PointType.oppBlockPoint => _t('Block', 'Bloqueo'),
     PointType.serviceAce || PointType.oppServiceAce => 'Ace',
     PointType.oppAttackError => _t('Opp att. err', 'Err. ataq. rival'),
@@ -527,13 +666,17 @@ class S {
     PointType.blockOut => _t('Opp block out', 'Bloqueo fuera'),
     PointType.receptionError => _t('Rec. error', 'Err. recep.'),
     PointType.otherError => _t('Other error', 'Otro err. nuestro'),
-    PointType.unknownWon || PointType.unknownLost => _t('Unknown', 'Desconocido'),
+    PointType.unknownWon ||
+    PointType.unknownLost => _t('Unknown', 'Desconocido'),
   };
 
   // Events
-  static String receptionEvent(int r) =>
-      _t('Reception $r (${ratingTitle(r)})', 'Recepción $r (${ratingTitle(r)})');
-  static String get attackAttemptEvent => _t('Attack attempt', 'Intento de ataque');
+  static String receptionEvent(int r) => _t(
+    'Reception $r (${ratingTitle(r)})',
+    'Recepción $r (${ratingTitle(r)})',
+  );
+  static String get attackAttemptEvent =>
+      _t('Attack attempt', 'Intento de ataque');
   static String get rallyWon => _t('rally won', 'jugada ganada');
   static String get rallyLost => _t('rally lost', 'jugada perdida');
   static String get rallyOpen => _t('rally in progress', 'jugada en curso');
@@ -547,21 +690,28 @@ class S {
   static String get matchCompleted => _t('Completed', 'Terminado');
   static String get resume => _t('Resume', 'Continuar');
   static String get activeMatch => _t('Match in progress', 'Partido en curso');
-  static String get deleteMatchQ => _t('Delete this match?', '¿Eliminar este partido?');
+  static String get deleteMatchQ =>
+      _t('Delete this match?', '¿Eliminar este partido?');
   static String get deleteMatchBody => _t(
     'All its events and statistics will be permanently deleted.',
     'Se eliminarán para siempre todas sus acciones y estadísticas.',
   );
 
   // Statistics
-  static String get teamStats => _t('Team statistics', 'Estadísticas del equipo');
-  static String get playerStats => _t('Player statistics', 'Estadísticas de jugadores');
+  static String get teamStats =>
+      _t('Team statistics', 'Estadísticas del equipo');
+  static String get playerStats =>
+      _t('Player statistics', 'Estadísticas de jugadores');
   static String get filterMatch => _t('Statistics for', 'Estadísticas de');
   static String get allTeams => _t('All teams', 'Todos los equipos');
   static String get allCompletedMatches =>
       _t('All completed matches', 'Todos los partidos terminados');
+  static String get skillComparison =>
+      _t('Skills vs team average', 'Habilidades vs media del equipo');
+  static String get teamAverage => _t('Team average', 'Media del equipo');
   static String get perMatch => _t('By match', 'Por partido');
-  static String get receptionBreakdown => _t('Reception ratings', 'Valoraciones de recepción');
+  static String get receptionBreakdown =>
+      _t('Reception ratings', 'Valoraciones de recepción');
   static String get matchesPlayed => _t('Matches played', 'Partidos jugados');
   static String get matchesWL => _t('Matches W–L', 'Partidos G–P');
   static String get setsWL => _t('Sets W–L', 'Sets G–P');
@@ -571,28 +721,44 @@ class S {
   static String get aces => _t('Service aces', 'Aces');
   static String get serves => _t('Serves', 'Saques');
   static String get serviceErrors => _t('Service errors', 'Errores de saque');
-  static String get serveEfficiency =>
-      _t('Serve efficiency ((A − SE) ÷ serves)', 'Eficacia de saque ((A − ES) ÷ saques)');
+  static String get serveEfficiency => _t(
+    'Serve efficiency ((A − SE) ÷ serves)',
+    'Eficacia de saque ((A − ES) ÷ saques)',
+  );
   static String get attacks => _t('Attacks', 'Ataques');
   static String get attackErrors => _t('Attack errors', 'Errores de ataque');
-  static String get killPct => _t('Attack % (kills ÷ attacks)', '% de ataque (puntos ÷ ataques)');
-  static String get receptionErrors => _t('Reception errors', 'Errores de recepción');
+  static String get killPct =>
+      _t('Attack % (kills ÷ attacks)', '% de ataque (puntos ÷ ataques)');
+  static String get attackContributionScore => _t(
+    'Attack contribution score (ACS)',
+    'Puntuación de contribución en ataque (ACS)',
+  );
+  static String get receptionErrors =>
+      _t('Reception errors', 'Errores de recepción');
   static String get otherErrors => _t('Other errors', 'Otros errores');
   static String get totalFreePoints => _t('Total', 'Total');
-  static String get pointsGivenTitle =>
-      _t('Points we gave away (our errors)', 'Puntos regalados (errores nuestros)');
+  static String get pointsGivenTitle => _t(
+    'Points we gave away (our errors)',
+    'Puntos regalados (errores nuestros)',
+  );
   static String get pointsReceivedTitle => _t(
     'Points the opponent gave us (their errors)',
     'Puntos regalados por el rival (sus errores)',
   );
   static String get receptions => _t('Receptions', 'Recepciones');
   static String get perfectPct => _t('Perfect reception', 'Recepción perfecta');
-  static String get positivePct => _t('Positive reception', 'Recepción positiva');
-  static String get avgRating => _t('Avg reception (0–3)', 'Media recepción (0–3)');
-  static String get qualityPct => _t('Reception quality', 'Calidad de recepción');
-  static String get receptionContributionScore =>
-      _t('Reception contribution score (RCS)', 'Puntuación de contribución en recepción (RCS)');
-  static String get pointsScored => _t('Points scored (K+B+A)', 'Puntos anotados (PA+B+A)');
+  static String get positivePct =>
+      _t('Positive reception', 'Recepción positiva');
+  static String get avgRating =>
+      _t('Avg reception (0–3)', 'Media recepción (0–3)');
+  static String get qualityPct =>
+      _t('Reception quality', 'Calidad de recepción');
+  static String get receptionContributionScore => _t(
+    'Reception contribution score (RCS)',
+    'Puntuación de contribución en recepción (RCS)',
+  );
+  static String get pointsScored =>
+      _t('Points scored (K+B+A)', 'Puntos anotados (PA+B+A)');
   static String get threeMeters => '3 m';
   static String get colPlayer => _t('Player', 'Jugador');
   static String get colMatch => _t('Match', 'Partido');
@@ -611,31 +777,55 @@ class S {
   static String get colOE => _t('OE', 'OE');
   static String get colOEPct => 'OE%';
   static String get colInv => _t('Inv%', '%Part');
-  static String get involvement => _t('Rally involvement', 'Participación en jugadas');
+  static String get involvement =>
+      _t('Rally involvement', 'Participación en jugadas');
   static String get colPerf => 'Perf%';
   static String get colPos => 'Pos%';
   static String get colAvg => _t('Avg', 'Med');
   static String get colQ => _t('Q%', 'C%');
   static String get colRcs => 'RCS';
+  static String get colAcs => 'ACS';
 
   /// (column, meaning) pairs in player-table column order.
   static List<(String, String)> get statsLegend => [
     (colPts, _t('points scored (K + B + A)', 'puntos anotados (PA + B + A)')),
     (colK, _t('kills', 'puntos de ataque')),
-    (colAtt, _t('attacks (kills + errors + in-play)', 'ataques (puntos + errores + en juego)')),
+    (
+      colAtt,
+      _t(
+        'attacks (kills + errors + in-play)',
+        'ataques (puntos + errores + en juego)',
+      ),
+    ),
     (colAE, _t('attack errors', 'errores de ataque')),
     (colKPct, _t('kills ÷ attacks', 'puntos ÷ ataques')),
+    (
+      colAcs,
+      _t(
+        'higher is better; kill rate weighted by the square root of attack volume (kills ÷ √attacks)',
+        'cuanto mayor, mejor; eficacia ponderada por la raíz cuadrada del volumen de ataques (puntos ÷ √ataques)',
+      ),
+    ),
     (colB, _t('block points', 'puntos de bloqueo')),
     (colSrv, _t('serves', 'saques')),
     (colA, _t('aces', 'aces')),
     (colSE, _t('service errors', 'errores de saque')),
-    (colEff, _t('serve efficiency (A − SE) ÷ Srv', 'eficacia de saque (A − ES) ÷ Sq')),
+    (
+      colEff,
+      _t('serve efficiency (A − SE) ÷ Srv', 'eficacia de saque (A − ES) ÷ Sq'),
+    ),
     (colRec, _t('receptions', 'recepciones')),
     (colRE, _t('receptions rated 0', 'recepciones valoradas con 0')),
     (colPerf, _t('rated 3', 'valoradas 3')),
     (colPos, _t('rated 2 or 3', 'valoradas 2 o 3')),
     (colAvg, _t('average rating (0–3)', 'valoración media (0–3)')),
-    (colQ, _t('sum of ratings ÷ (3 × receptions)', 'suma de valoraciones ÷ (3 × recepciones)')),
+    (
+      colQ,
+      _t(
+        'sum of ratings ÷ (3 × receptions)',
+        'suma de valoraciones ÷ (3 × recepciones)',
+      ),
+    ),
     (
       receptionContributionScore,
       _t(
@@ -644,37 +834,59 @@ class S {
       ),
     ),
     (colOE, _t('other errors', 'otros errores')),
-    (colOEPct, _t('share of team other errors', 'porcentaje de otros errores del equipo')),
-    (colInv, _t('share of recorded rallies played', 'porcentaje de jugadas registradas en pista')),
+    (
+      colOEPct,
+      _t(
+        'share of team other errors',
+        'porcentaje de otros errores del equipo',
+      ),
+    ),
+    (
+      colInv,
+      _t(
+        'share of recorded rallies played',
+        'porcentaje de jugadas registradas en pista',
+      ),
+    ),
   ];
 
   // PDF export
   static String get sharePdf => _t('Share PDF', 'Compartir PDF');
-  static String get sharePdfTitle => _t('Share statistics as PDF', 'Compartir estadísticas en PDF');
+  static String get sharePdfTitle =>
+      _t('Share statistics as PDF', 'Compartir estadísticas en PDF');
   static String get sharePdfHint => _t(
     'Pick what to include, then choose WhatsApp or any other app.',
     'Elige qué incluir y después WhatsApp o cualquier otra app.',
   );
-  static String get sharePdfFailed =>
-      _t('Could not create the PDF. Try again.', 'No se pudo crear el PDF. Inténtalo de nuevo.');
-  static String pageOf(int page, int total) => _t('Page $page of $total', 'Página $page de $total');
+  static String get sharePdfFailed => _t(
+    'Could not create the PDF. Try again.',
+    'No se pudo crear el PDF. Inténtalo de nuevo.',
+  );
+  static String pageOf(int page, int total) =>
+      _t('Page $page of $total', 'Página $page de $total');
 
   // Voice commands
-  static String get voiceHold => _t('Hold to speak a command', 'Mantén pulsado para dictar');
+  static String get voiceHold =>
+      _t('Hold to speak a command', 'Mantén pulsado para dictar');
   static String get voiceListening => _t('Listening…', 'Escuchando…');
   static String voiceNotUnderstood(String heard) =>
       _t('Didn\'t understand "$heard"', 'No se entendió «$heard»');
   static String voiceNotRecorded(String heard) =>
       _t('Not recorded: "$heard"', 'No se registró: «$heard»');
-  static String get voiceSetClosed =>
-      _t('Scoring is locked for this set', 'El marcador de este set está bloqueado');
-  static String get voiceNothingToUndo => _t('Nothing to undo', 'No hay nada que deshacer');
+  static String get voiceSetClosed => _t(
+    'Scoring is locked for this set',
+    'El marcador de este set está bloqueado',
+  );
+  static String get voiceNothingToUndo =>
+      _t('Nothing to undo', 'No hay nada que deshacer');
   static String get voiceSetNotWon => _t(
     'The set isn\'t won yet. To end it early, use the ⋮ menu.',
     'El set aún no está ganado. Para terminarlo antes, usa el menú ⋮.',
   );
-  static String get voiceNoReceptionNow =>
-      _t('Reception only while the opponent serves', 'Solo hay recepción cuando saca el rival');
+  static String get voiceNoReceptionNow => _t(
+    'Reception only while the opponent serves',
+    'Solo hay recepción cuando saca el rival',
+  );
   static String get voiceNothingHeard => _t(
     'Nothing heard. Hold the button, wait for the beep, then speak.',
     'No se oyó nada. Mantén pulsado, espera el pitido y habla.',
@@ -686,7 +898,9 @@ class S {
 
   /// [found] is what the phone reports as installed offline, or null if unknown.
   static String voiceOfflineMissing(String language, List<String>? found) {
-    final names = found == null || found.isEmpty ? _t('none', 'ninguno') : found.join(', ');
+    final names = found == null || found.isEmpty
+        ? _t('none', 'ninguno')
+        : found.join(', ');
     final list = found == null
         ? ''
         : _t(
@@ -733,8 +947,10 @@ class S {
     'Voice recognition is not available on this phone.',
     'El reconocimiento de voz no está disponible en este teléfono.',
   );
-  static String get voiceAllowOnline =>
-      _t('Allow online voice recognition', 'Permitir reconocimiento de voz en línea');
+  static String get voiceAllowOnline => _t(
+    'Allow online voice recognition',
+    'Permitir reconocimiento de voz en línea',
+  );
   static String get voiceAllowOnlineHint => _t(
     'When the phone has no offline recogniser for the app language, use the same one as keyboard voice typing. The audio is sent to Google and needs internet.',
     'Si el teléfono no tiene reconocimiento sin conexión para el idioma de la app, usa el mismo que el dictado del teclado. El audio se envía a Google y necesita internet.',
@@ -748,7 +964,8 @@ class S {
     'Falló el reconocimiento de voz. Inténtalo de nuevo.',
   );
   static String get voiceCommands => _t('Voice commands', 'Comandos de voz');
-  static String get voiceRecognition => _t('Voice recognition', 'Reconocimiento de voz');
+  static String get voiceRecognition =>
+      _t('Voice recognition', 'Reconocimiento de voz');
   static String get voiceRecognitionHint => _t(
     'Shows the mic button on the live match screen.',
     'Muestra el botón del micrófono en el partido en directo.',
@@ -776,8 +993,10 @@ class S {
   );
   static String get premiumActive => _t('Active', 'Activo');
   static String get premiumInactive => _t('Not active', 'No activo');
-  static String get premiumTestBuild =>
-      _t('Test build: Premium is always on.', 'Versión de prueba: Premium siempre está activo.');
+  static String get premiumTestBuild => _t(
+    'Test build: Premium is always on.',
+    'Versión de prueba: Premium siempre está activo.',
+  );
   static String get voiceHelpIntro => _t(
     'Everything the buttons do can be said. Say the jersey number first, then what happened; for the opponent, put "their" in front ("their kill"). Hold the mic button, wait for the beep, speak, then release; several commands in one press work ("10 value 2 9 kill"). If a player or rating isn\'t understood, the app asks you to tap it. Speech is processed on the phone, offline, unless online recognition is allowed below.',
     'Todo lo que hacen los botones se puede decir. Di primero el dorsal y luego lo que pasó; para el rival, añade «rival» detrás («punto rival»). Mantén pulsado el micrófono, espera el pitido, habla y suelta; puedes decir varios seguidos («10 valor 2 9 punto»). Si no se entiende el jugador o la valoración, la app te pide tocarlo. La voz se procesa en el teléfono, sin conexión, salvo que permitas el reconocimiento en línea abajo.',
@@ -793,15 +1012,27 @@ class S {
           ('9 bloqueo · 9 15 bloqueo', 'Punto de bloqueo, de uno o varios'),
           ('10 falta', 'Otro error del #10 (red, dobles…)'),
           ('ace · error de saque', 'Del equipo que saca'),
-          ('punto rival · bloqueo rival', 'Punto de ataque o de bloqueo del rival'),
-          ('error rival · falta rival', 'Error de ataque u otro error del rival'),
+          (
+            'punto rival · bloqueo rival',
+            'Punto de ataque o de bloqueo del rival',
+          ),
+          (
+            'error rival · falta rival',
+            'Error de ataque u otro error del rival',
+          ),
           ('bloqueo fuera', 'Su ataque toca nuestro bloqueo y sale'),
           ('cambio 3 por 23', 'Sale el #3, entra el #23'),
           ('intercambio 15 9', 'Corrige las posiciones de dos jugadores'),
-          ('deshacer · fin de set', 'Deshace lo último · termina un set ya ganado'),
+          (
+            'deshacer · fin de set',
+            'Deshace lo último · termina un set ya ganado',
+          ),
         ]
       : const [
-          ('10 value 2', 'Reception by #10, 0 to 3. Also: 10 perfect · good · poor · error'),
+          (
+            '10 value 2',
+            'Reception by #10, 0 to 3. Also: 10 perfect · good · poor · error',
+          ),
           ('9 in play', 'Attack by #9, ball still in play'),
           ('9 kill · 9 error', 'Attack point or attack error by #9'),
           ('9 block · 9 15 block', 'Block point, one or more blockers'),

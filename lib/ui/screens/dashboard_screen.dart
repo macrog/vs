@@ -32,8 +32,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final store = StoreScope.of(context);
     final club = store.club;
     final team = club.teamById(_teamFilter);
-    final teamMatches =
-        store.matches.where((m) => team == null || m.teamId == team.id).toList();
+    final teamMatches = store.matches.where((m) => team == null || m.teamId == team.id).toList();
     final selected = teamMatches.where((m) => m.id == _matchFilter).firstOrNull;
     final scope = selected == null ? teamMatches.where((m) => m.isCompleted).toList() : [selected];
     final report = computeStats(scope);
@@ -42,9 +41,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ...(team == null ? club.activePlayers : club.rosterOf(team)).map((p) => p.id),
       for (final m in scope) ...m.participantIds(),
     };
-    final players = [
-      for (final id in playerIds) ?club.playerById(id),
-    ]..sort((a, b) => a.number.compareTo(b.number));
+    final players = [for (final id in playerIds) ?club.playerById(id)]
+      ..sort((a, b) => a.number.compareTo(b.number));
 
     return Scaffold(
       appBar: AppBar(title: Text(S.appTitle)),
@@ -52,7 +50,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           for (final active in store.activeMatches) ...[
-            _ActiveMatchCard(match: active, onTap: () => _push(LiveMatchScreen(matchId: active.id))),
+            _ActiveMatchCard(
+              match: active,
+              onTap: () => _push(LiveMatchScreen(matchId: active.id)),
+            ),
             const SizedBox(height: 8),
           ],
           FilledButton.icon(
@@ -67,10 +68,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           _Filter<String?>(
             label: S.team,
             value: team?.id,
-            items: [
-              (null, S.allTeams),
-              for (final t in club.teams) (t.id, t.name),
-            ],
+            items: [(null, S.allTeams), for (final t in club.teams) (t.id, t.name)],
             onChanged: (v) => setState(() {
               _teamFilter = v;
               _matchFilter = null;
@@ -98,7 +96,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
           PlayerStatsTable(
             players: players,
             report: report,
-            onTap: (p) => _push(PlayerStatsScreen(playerId: p.id)),
+            onTap: (p) => _push(
+              PlayerStatsScreen(
+                playerId: p.id,
+                playerIds: [for (final player in players) player.id],
+                comparisonMatchIds: [for (final match in scope) if (match.isCompleted) match.id],
+              ),
+            ),
           ),
         ],
       ),
@@ -164,8 +168,9 @@ class _ActiveMatchCard extends StatelessWidget {
         leading: const Icon(Icons.sports_volleyball, size: 32),
         title: Text('${S.activeMatch} · ${store.matchTitle(match)}'),
         subtitle: Text(
-            '${S.setN(match.currentSet.number)} · '
-            '${displayedScore.home}–${displayedScore.away}'),
+          '${S.setN(match.currentSet.number)} · '
+          '${displayedScore.home}–${displayedScore.away}',
+        ),
         trailing: FilledButton(onPressed: onTap, child: Text(S.resume)),
         onTap: onTap,
       ),

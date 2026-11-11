@@ -119,7 +119,8 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
     );
     if (result == null || !mounted) return false;
     final m = _match;
-    if (!_store.canRecordRally(m) || !_store.stateOf(m).canRecordReception) return false;
+    if (!_store.canRecordRally(m) || !_store.stateOf(m).canRecordReception)
+      return false;
     _store.recordReception(m, result.playerId, result.rating);
     return true;
   }
@@ -161,7 +162,11 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
       title: S.attackAttemptEvent,
     );
     final m = _match;
-    if (picked == null || picked.isEmpty || !mounted || !_store.canRecordRally(m)) return false;
+    if (picked == null ||
+        picked.isEmpty ||
+        !mounted ||
+        !_store.canRecordRally(m))
+      return false;
     _store.recordAttackAttempt(m, picked.first);
     return true;
   }
@@ -203,10 +208,24 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
     return true;
   }
 
+  Future<void> _liberoExchange() async {
+    final m = _match;
+    final result = await showLiberoExchangeSheet(
+      context,
+      club: _store.club,
+      exchanges: _store.liberoExchangeOptions(m),
+    );
+    if (result == null || !mounted || !_store.canLiberoSubstitute(m)) return;
+    _store.liberoSubstitute(m, outId: result.outId, inId: result.inId);
+  }
+
   void _openStats(int? setNumber) => Navigator.of(context).push(
     MaterialPageRoute(
-      builder: (_) =>
-          MatchSummaryScreen(matchId: widget.matchId, openedFromLive: true, initialSet: setNumber),
+      builder: (_) => MatchSummaryScreen(
+        matchId: widget.matchId,
+        openedFromLive: true,
+        initialSet: setNumber,
+      ),
     ),
   );
 
@@ -230,16 +249,21 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
         style: style,
         onPressed: enabled ? () => _recordTimeout(side) : null,
         icon: const Icon(Icons.access_time, size: 18),
-        label: Text(S.timeoutWithRemaining(_store.timeoutsRemaining(_match, side))),
+        label: Text(
+          S.timeoutWithRemaining(_store.timeoutsRemaining(_match, side)),
+        ),
       ),
     );
   }
 
   Future<String?> _pickCardPlayer(VolleyMatch m) {
     final team = _store.teamOf(m);
-    final players = team == null ? _store.club.activePlayers : _store.candidatesFor(team);
-    final available = players.where((p) => !_store.isPlayerExcluded(m, p.id)).toList()
-      ..sort((a, b) => a.number.compareTo(b.number));
+    final players = team == null
+        ? _store.club.activePlayers
+        : _store.candidatesFor(team);
+    final available =
+        players.where((p) => !_store.isPlayerExcluded(m, p.id)).toList()
+          ..sort((a, b) => a.number.compareTo(b.number));
     return showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -249,7 +273,10 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(S.selectPlayer, style: Theme.of(ctx).textTheme.titleLarge),
+              child: Text(
+                S.selectPlayer,
+                style: Theme.of(ctx).textTheme.titleLarge,
+              ),
             ),
             for (final p in available)
               ListTile(
@@ -266,7 +293,8 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
   Future<String?> _pickDisciplinaryReplacement(VolleyMatch m) {
     final bench = _store.benchFor(m);
     if (bench.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(S.noBench)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(S.noBench)));
       return Future.value(null);
     }
     return showModalBottomSheet<String>(
@@ -278,7 +306,10 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(S.chooseReplacement, style: Theme.of(ctx).textTheme.titleLarge),
+              child: Text(
+                S.chooseReplacement,
+                style: Theme.of(ctx).textTheme.titleLarge,
+              ),
             ),
             for (final p in bench)
               ListTile(
@@ -297,7 +328,8 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (_) => _CardActionSheet(teamName: _store.teamName(m), opponent: m.opponent),
+      builder: (_) =>
+          _CardActionSheet(teamName: _store.teamName(m), opponent: m.opponent),
     );
     if (action == null || !mounted) return;
 
@@ -307,7 +339,8 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
       if (playerId == null || !mounted) return;
     }
     String? replacementId;
-    if ((action.type == CardType.expulsion || action.type == CardType.disqualification) &&
+    if ((action.type == CardType.expulsion ||
+            action.type == CardType.disqualification) &&
         playerId != null &&
         _store.stateOf(m).rotation.contains(playerId)) {
       replacementId = await _pickDisciplinaryReplacement(m);
@@ -327,7 +360,12 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
       ..showSnackBar(
         SnackBar(
           content: Text(
-            describeEvent(card, _store.club, teamName: _store.teamName(m), opponent: m.opponent),
+            describeEvent(
+              card,
+              _store.club,
+              teamName: _store.teamName(m),
+              opponent: m.opponent,
+            ),
           ),
           action: SnackBarAction(label: S.undo, onPressed: _undo),
         ),
@@ -343,12 +381,19 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
         : e == null
         ? null
         : S.undone(
-            describeEvent(e, _store.club, teamName: _store.teamName(m), opponent: m.opponent),
+            describeEvent(
+              e,
+              _store.club,
+              teamName: _store.teamName(m),
+              opponent: m.opponent,
+            ),
           );
     if (message == null) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message), duration: const Duration(seconds: 2)));
+      ..showSnackBar(
+        SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+      );
   }
 
   Future<void> _endSet() async {
@@ -357,8 +402,14 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
     final displayedScore = _store.scoreByVenue(m, score.us, score.them);
     final ok = await confirmAction(
       context,
-      title: S.endSetQ(m.currentSet.number, displayedScore.home, displayedScore.away),
-      body: setWinner(score, m.currentSet.pointsToWin) == null ? S.endSetNoWinner : null,
+      title: S.endSetQ(
+        m.currentSet.number,
+        displayedScore.home,
+        displayedScore.away,
+      ),
+      body: setWinner(score, m.currentSet.pointsToWin) == null
+          ? S.endSetNoWinner
+          : null,
       action: S.endSet,
     );
     if (!ok || !mounted) return;
@@ -371,7 +422,8 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
   }
 
   void _openNextSet() =>
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => SetupScreen(match: _match)));
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => SetupScreen(match: _match)));
 
   Future<void> _finish() async {
     final m = _match;
@@ -380,15 +432,17 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
       context,
       title: S.finishMatchQ,
       body: [
-        if (winner != null) S.matchWonBy(winner == Side.us ? _store.teamName(m) : m.opponent),
+        if (winner != null)
+          S.matchWonBy(winner == Side.us ? _store.teamName(m) : m.opponent),
         S.finishMatchBody,
       ].join('\n\n'),
       action: S.finishMatch,
     );
     if (!ok || !mounted) return;
     _store.finishMatch(m);
-    Navigator.of(context)
-        .pushReplacement(MaterialPageRoute(builder: (_) => MatchSummaryScreen(matchId: m.id)));
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => MatchSummaryScreen(matchId: m.id)),
+    );
   }
 
   void _onMenu(_Menu item) {
@@ -398,8 +452,11 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
       case _Menu.finish:
         _finish();
       case _Menu.history:
-        Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => EventHistoryScreen(matchId: widget.matchId)));
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => EventHistoryScreen(matchId: widget.matchId),
+          ),
+        );
       case _Menu.summary:
         _openStats(_match.currentSet.number);
       case _Menu.voice:
@@ -412,9 +469,13 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
   Future<void> _onVoice(List<String> guesses) async {
     final m = _match;
     final onCourt = {
-      for (final id in _store.stateOf(m).rotation) ?_store.club.playerById(id)?.number,
+      for (final id in _store.stateOf(m).rotation)
+        ?_store.club.playerById(id)?.number,
     };
-    final (:heard, :commands) = parseBestVoiceCommands(guesses, onCourt: onCourt);
+    final (:heard, :commands) = parseBestVoiceCommands(
+      guesses,
+      onCourt: onCourt,
+    );
     final outcomes = <VoiceOutcome>[];
     for (final c in commands) {
       final o = runVoiceCommand(_store, m, c);
@@ -444,7 +505,8 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
             : VoiceOutcome.failed(o.message),
       );
     }
-    if (outcomes.isEmpty) outcomes.add(VoiceOutcome.failed(S.voiceNotUnderstood(heard)));
+    if (outcomes.isEmpty)
+      outcomes.add(VoiceOutcome.failed(S.voiceNotUnderstood(heard)));
     final allOk = outcomes.every((o) => o.ok);
     allOk ? HapticFeedback.lightImpact() : HapticFeedback.heavyImpact();
     _showVoiceFeedback(outcomes, undo: outcomes.any((o) => o.ok));
@@ -457,12 +519,22 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
 
   void _voiceSetupNeeded(String message) {
     HapticFeedback.heavyImpact();
-    _showVoiceFeedback([VoiceOutcome.failed(message)], undo: false, setup: true);
+    _showVoiceFeedback(
+      [VoiceOutcome.failed(message)],
+      undo: false,
+      setup: true,
+    );
   }
 
-  void _showVoiceFeedback(List<VoiceOutcome> outcomes, {required bool undo, bool setup = false}) {
+  void _showVoiceFeedback(
+    List<VoiceOutcome> outcomes, {
+    required bool undo,
+    bool setup = false,
+  }) {
     final theme = Theme.of(context);
-    final color = theme.snackBarTheme.contentTextStyle?.color ?? theme.colorScheme.onInverseSurface;
+    final color =
+        theme.snackBarTheme.contentTextStyle?.color ??
+        theme.colorScheme.onInverseSurface;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -475,7 +547,10 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
                 : 5,
           ),
           action: setup
-              ? SnackBarAction(label: S.voiceSetupAction, onPressed: () => _voiceHelp(setup: true))
+              ? SnackBarAction(
+                  label: S.voiceSetupAction,
+                  onPressed: () => _voiceHelp(setup: true),
+                )
               : undo
               ? SnackBarAction(label: S.undo, onPressed: _undo)
               : null,
@@ -488,7 +563,11 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Row(
                     children: [
-                      Icon(o.ok ? Icons.check : Icons.error_outline, size: 18, color: color),
+                      Icon(
+                        o.ok ? Icons.check : Icons.error_outline,
+                        size: 18,
+                        color: color,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(child: Text(o.message)),
                     ],
@@ -508,7 +587,10 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
     builder: (ctx) {
       final text = Theme.of(ctx).textTheme;
       final setupSteps = [
-        Text(S.voiceSetupTitle, style: setup ? text.titleLarge : text.titleMedium),
+        Text(
+          S.voiceSetupTitle,
+          style: setup ? text.titleLarge : text.titleMedium,
+        ),
         const SizedBox(height: 4),
         ListenableBuilder(
           listenable: _store,
@@ -533,14 +615,20 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           children: [
             if (setup) ...[...setupSteps, const SizedBox(height: 16)],
-            Text(S.voiceCommands, style: setup ? text.titleMedium : text.titleLarge),
+            Text(
+              S.voiceCommands,
+              style: setup ? text.titleMedium : text.titleLarge,
+            ),
             const SizedBox(height: 4),
             Text(S.voiceHelpIntro),
             const SizedBox(height: 8),
             for (final (say, means) in S.voiceExamples)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text('“$say”', style: const TextStyle(fontWeight: FontWeight.w600)),
+                title: Text(
+                  '“$say”',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
                 subtitle: Text(means),
               ),
             if (!setup) ...[const SizedBox(height: 16), ...setupSteps],
@@ -577,7 +665,7 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
         setNumber: set.number,
         setsUs: sets.us,
         setsThem: sets.them,
-        teamIsHome: m.isHome,
+        teamIsHome: true,
         compact: compact,
       );
       return compact ? board : KeyedSubtree(key: key, child: board);
@@ -640,11 +728,16 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
         _setDecidedPanel(m, st, decided),
         timeoutAndCardControls(),
       ] else ...[
-        if (st.canRecordReception) ...[
+        if (store.liberoMustLeaveFrontRow(m)) ...[
+          Text(S.liberoMustLeaveFrontRow, style: text.bodySmall),
+          const SizedBox(height: 8),
+        ] else if (st.canRecordReception) ...[
           Text(S.receptionHint, style: text.bodySmall),
           const SizedBox(height: 4),
           OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+            ),
             onPressed: () => _reception(),
             icon: const Icon(Icons.call_received),
             label: Text(S.recordReception),
@@ -654,21 +747,41 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
           Text(S.tapPlayerHint, style: text.bodySmall),
           const SizedBox(height: 8),
         ],
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: _outcomeColumn(S.ourPoint, _ours, colors.us, st)),
-            const SizedBox(width: 12),
-            Expanded(child: _outcomeColumn(S.theirPoint, _theirs, colors.them, st)),
-          ],
-        ),
-        const SizedBox(height: 12),
+        if (!store.liberoMustLeaveFrontRow(m)) ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _outcomeColumn(S.ourPoint, _ours, colors.us, st)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _outcomeColumn(S.theirPoint, _theirs, colors.them, st),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
         OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+          ),
           onPressed: store.canSubstitute(m) ? _substitute : null,
           icon: const Icon(Icons.swap_horiz),
-          label: Text('${S.substitution} (${S.subCount(st.substitutions, maxSubs)})'),
+          label: Text(
+            '${S.substitution} (${S.subCount(st.substitutions, maxSubs)})',
+          ),
         ),
+        if (store.hasLiberoFor(m))
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              onPressed: store.canLiberoSubstitute(m) ? _liberoExchange : null,
+              icon: const Icon(Icons.sync_alt),
+              label: Text(S.liberoExchange),
+            ),
+          ),
         if (maxSubs != 0 && st.substitutions >= maxSubs)
           Text(S.subLimitReached, style: text.bodySmall)
         else if (st.rallyInProgress)
@@ -679,7 +792,9 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('${S.setN(set.number)} · ${S.rotationN(st.rotationNumber)}'),
+        title: Text(
+          '${S.setN(set.number)} · ${S.rotationN(st.rotationNumber)}',
+        ),
         actions: [
           IconButton(
             tooltip: S.undo,
@@ -691,11 +806,13 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
           PopupMenuButton<_Menu>(
             onSelected: _onMenu,
             itemBuilder: (_) => [
-              if (store.canRecord(m)) PopupMenuItem(value: _Menu.endSet, child: Text(S.endSet)),
+              if (store.canRecord(m))
+                PopupMenuItem(value: _Menu.endSet, child: Text(S.endSet)),
               PopupMenuItem(value: _Menu.finish, child: Text(S.finishMatch)),
               PopupMenuItem(value: _Menu.history, child: Text(S.eventHistory)),
               PopupMenuItem(value: _Menu.summary, child: Text(S.statistics)),
-              if (voice) PopupMenuItem(value: _Menu.voice, child: Text(S.voiceCommands)),
+              if (voice)
+                PopupMenuItem(value: _Menu.voice, child: Text(S.voiceCommands)),
             ],
           ),
         ],
@@ -714,7 +831,12 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
         child: LayoutBuilder(
           builder: (context, c) {
             // Room below the last control so the mic button never covers it.
-            final padding = EdgeInsets.fromLTRB(12, 12, 12, showVoice ? 88 : 12);
+            final padding = EdgeInsets.fromLTRB(
+              12,
+              12,
+              12,
+              showVoice ? 88 : 12,
+            );
             // Portrait tablets stack instead, so the court isn't squeezed into half the width.
             if (c.maxWidth >= 720 && c.maxWidth > c.maxHeight) {
               // Side by side, the scoreboard stays fixed above the court column.
@@ -783,10 +905,16 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
   }
 
   /// Every outcome keeps its slot; ones impossible right now are disabled, not hidden.
-  Widget _outcomeColumn(String title, List<PointType> types, Color color, SetState st) {
+  Widget _outcomeColumn(
+    String title,
+    List<PointType> types,
+    Color color,
+    SetState st,
+  ) {
     final theme = Theme.of(context);
     final disabled = theme.colorScheme.onSurface.withValues(alpha: 0.12);
-    final width = theme.outlinedButtonTheme.style?.side?.resolve(const {})?.width ?? 1;
+    final width =
+        theme.outlinedButtonTheme.style?.side?.resolve(const {})?.width ?? 1;
     final style =
         OutlinedButton.styleFrom(
           minimumSize: const Size.fromHeight(36),
@@ -806,17 +934,28 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
       children: [
         Text(
           title,
-          style: theme.textTheme.labelLarge?.copyWith(color: color, fontWeight: FontWeight.bold),
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: color,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         const SizedBox(height: 4),
         for (final (i, t) in types.indexed) ...[
           if (i > 0) const SizedBox(height: 8),
           OutlinedButton(
             style: style,
-            onPressed: t.isAvailable(serving: st.serving, rallyInProgress: st.rallyInProgress)
+            onPressed:
+                t.isAvailable(
+                  serving: st.serving,
+                  rallyInProgress: st.rallyInProgress,
+                )
                 ? () => _recordType(t)
                 : null,
-            child: Text(S.pointTypeShort(t), maxLines: 1, overflow: TextOverflow.ellipsis),
+            child: Text(
+              S.pointTypeShort(t),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ],
@@ -833,7 +972,11 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              S.setOver(m.currentSet.number, displayedScore.home, displayedScore.away),
+              S.setOver(
+                m.currentSet.number,
+                displayedScore.home,
+                displayedScore.away,
+              ),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 4),
@@ -841,20 +984,26 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
             const SizedBox(height: 12),
             if (canNext)
               FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
                 onPressed: _openNextSet,
                 child: Text(S.setUpNextSet(m.sets.length + 1)),
               ),
             const SizedBox(height: 8),
             if (canNext)
               OutlinedButton(
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
                 onPressed: _finish,
                 child: Text(S.finishMatch),
               )
             else
               FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
                 onPressed: _finish,
                 child: Text(S.finishMatch),
               ),
@@ -902,13 +1051,17 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
             Text(S.setDecidedHint),
             const SizedBox(height: 12),
             FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+              ),
               onPressed: _endSet,
               child: Text(S.endSet),
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+              ),
               onPressed: _undo,
               icon: const Icon(Icons.undo),
               label: Text(S.undo),
@@ -939,13 +1092,15 @@ class _CardActionSheet extends StatelessWidget {
       CardType.yellow => S.cardTeamWarning,
       CardType.red => S.cardPointPenalty,
       CardType.expulsion => '${S.expulsionCardDetail} · ${S.excludedRestOfSet}',
-      CardType.disqualification => '${S.disqualificationCardDetail} · ${S.excludedRestOfMatch}',
+      CardType.disqualification =>
+        '${S.disqualificationCardDetail} · ${S.excludedRestOfMatch}',
     };
 
     Color color(BuildContext context, CardType type) => switch (type) {
       CardType.yellow => Colors.amber.shade800,
       CardType.red => Colors.red,
-      CardType.expulsion || CardType.disqualification => Theme.of(context).colorScheme.primary,
+      CardType.expulsion ||
+      CardType.disqualification => Theme.of(context).colorScheme.primary,
     };
 
     Widget option(CardType type, Side side, {bool player = false}) {
@@ -960,7 +1115,8 @@ class _CardActionSheet extends StatelessWidget {
         leading: Icon(Icons.style, color: color(context, type)),
         title: Text(S.cardFor(name(type), target)),
         subtitle: Text(explanation(type)),
-        onTap: () => Navigator.pop(context, (type: type, side: side, player: player)),
+        onTap: () =>
+            Navigator.pop(context, (type: type, side: side, player: player)),
       );
     }
 

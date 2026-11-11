@@ -241,9 +241,18 @@ class _MatchSummaryScreenState extends State<MatchSummaryScreen> {
           PlayerStatsTable(
             players: players,
             report: report,
-            onTap: (p) =>
-                Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => PlayerStatsScreen(playerId: p.id))),
+            onTap: (p) => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => PlayerStatsScreen(
+                  playerId: p.id,
+                  playerIds: [for (final player in players) player.id],
+                  comparisonMatchIds: [
+                    for (final match in store.matches)
+                      if (match.isCompleted && match.teamId == m.teamId) match.id,
+                  ],
+                ),
+              ),
+            ),
           ),
           if (m.sets.where((s) => s.number == selectedSet).firstOrNull case final set?) ...[
             SectionTitle(S.pointHistory),

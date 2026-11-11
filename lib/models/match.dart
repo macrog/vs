@@ -95,7 +95,9 @@ class SetInfo {
     firstServer: Side.values.byName(j['firstServer'] as String),
     pointsToWin: j['pointsToWin'] as int,
     completed: j['completed'] as bool,
-    endedAt: j['endedAt'] == null ? null : DateTime.parse(j['endedAt'] as String),
+    endedAt: j['endedAt'] == null
+        ? null
+        : DateTime.parse(j['endedAt'] as String),
   );
 }
 
@@ -132,10 +134,12 @@ class VolleyMatch {
   SetInfo get currentSet => sets.last;
   int get maxSets => settings.maxSets;
 
-  int pointsToWinForSet(int number) =>
-      maxSets > 1 && number == maxSets ? settings.pointsLastSet : settings.pointsPerSet;
+  int pointsToWinForSet(int number) => maxSets > 1 && number == maxSets
+      ? settings.pointsLastSet
+      : settings.pointsPerSet;
 
-  Iterable<MatchEvent> eventsForSet(int number) => events.where((e) => e.setNumber == number);
+  Iterable<MatchEvent> eventsForSet(int number) =>
+      events.where((e) => e.setNumber == number);
 
   /// Everyone who was on court in the given set (or the whole match).
   Set<String> participantIds([int? setNumber]) => {
@@ -144,6 +148,7 @@ class VolleyMatch {
     for (final e in events)
       if (setNumber == null || e.setNumber == setNumber) ...[
         if (e.kind == EventKind.substitution) e.playerIds.last,
+        if (e.kind == EventKind.liberoSubstitution) ...e.playerIds,
         if (e.kind == EventKind.card) ...e.playerIds,
       ],
   };
@@ -172,8 +177,12 @@ class VolleyMatch {
         : MatchSettings.fromJson(j['settings'] as Map<String, dynamic>),
     status: MatchStatus.values.byName(j['status'] as String),
     createdAt: DateTime.parse(j['createdAt'] as String),
-    completedAt: j['completedAt'] == null ? null : DateTime.parse(j['completedAt'] as String),
-    sets: (j['sets'] as List).map((s) => SetInfo.fromJson(s as Map<String, dynamic>)).toList(),
+    completedAt: j['completedAt'] == null
+        ? null
+        : DateTime.parse(j['completedAt'] as String),
+    sets: (j['sets'] as List)
+        .map((s) => SetInfo.fromJson(s as Map<String, dynamic>))
+        .toList(),
     events: (j['events'] as List)
         .map((e) => MatchEvent.fromJson(e as Map<String, dynamic>))
         .toList(),

@@ -35,6 +35,9 @@ mixin AttackStats {
 
   int get attacks => kills + attackErrors + attackAttempts;
   double? get killPct => attacks == 0 ? null : kills * 100 / attacks;
+
+  /// Attack kill rate weighted by the square root of attack volume.
+  double? get attackContributionScore => attacks == 0 ? null : kills / attacks * math.sqrt(attacks);
 }
 
 class PlayerStats with AttackStats {
@@ -58,6 +61,18 @@ class PlayerStats with AttackStats {
   int get points => kills + blocks + aces;
 }
 
+double? averagePlayerMetric(Iterable<PlayerStats> players, double? Function(PlayerStats) metric) {
+  var total = 0.0;
+  var count = 0;
+  for (final player in players) {
+    final value = metric(player);
+    if (value == null) continue;
+    total += value;
+    count++;
+  }
+  return count == 0 ? null : total / count;
+}
+
 class TeamStats with AttackStats {
   int matchesPlayed = 0;
   int matchesWon = 0;
@@ -79,6 +94,9 @@ class TeamStats with AttackStats {
   int oppServiceErrors = 0;
   int oppAttackErrors = 0;
   int oppOtherErrors = 0;
+
+  /// (team aces − team service errors) ÷ team serves.
+  double? get serveEfficiencyPct => serves == 0 ? null : (aces - serviceErrors) * 100 / serves;
 
   /// Points handed to the opponent through our own errors.
   int get pointsGiven => serviceErrors + attackErrors + receptionErrors + otherErrors;
