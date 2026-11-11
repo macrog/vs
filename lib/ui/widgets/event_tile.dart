@@ -11,9 +11,20 @@ import '../theme.dart';
 String playerNames(List<String> ids, Club club) =>
     ids.map((id) => club.playerById(id)?.label ?? S.unknownPlayer).join(', ');
 
-String describeEvent(MatchEvent e, Club club, {String? teamName, String? opponent}) {
+String describeEvent(
+  MatchEvent e,
+  Club club, {
+  String? teamName,
+  String? opponent,
+}) {
   if (e.kind == EventKind.substitution) {
     return S.substitutionEvent(
+      playerNames([e.playerIds.last], club),
+      playerNames([e.playerIds.first], club),
+    );
+  }
+  if (e.kind == EventKind.liberoSubstitution) {
+    return S.liberoExchangeEvent(
       playerNames([e.playerIds.last], club),
       playerNames([e.playerIds.first], club),
     );
@@ -31,7 +42,9 @@ String describeEvent(MatchEvent e, Club club, {String? teamName, String? opponen
     EventKind.reception => S.receptionEvent(e.receptionRating ?? 0),
     EventKind.attack => S.attackAttemptEvent,
     EventKind.timeout => S.timeoutFor(
-      e.timeoutSide == Side.us ? teamName ?? S.defaultTeamName : opponent ?? S.opponentDefault,
+      e.timeoutSide == Side.us
+          ? teamName ?? S.defaultTeamName
+          : opponent ?? S.opponentDefault,
     ),
     EventKind.card => S.cardEvent(
       switch (e.cardType!) {
@@ -54,7 +67,12 @@ String describeEvent(MatchEvent e, Club club, {String? teamName, String? opponen
 }
 
 class EventTile extends StatelessWidget {
-  const EventTile({super.key, required this.event, required this.match, required this.club});
+  const EventTile({
+    super.key,
+    required this.event,
+    required this.match,
+    required this.club,
+  });
 
   final MatchEvent event;
   final VolleyMatch match;
@@ -82,13 +100,16 @@ class EventTile extends StatelessWidget {
         radius: 14,
         backgroundColor: switch (e.kind) {
           EventKind.reception => colors.rating(e.receptionRating ?? 0),
-          EventKind.substitution || EventKind.positionSwap => colors.neutral,
+          EventKind.substitution ||
+          EventKind.liberoSubstitution ||
+          EventKind.positionSwap => colors.neutral,
           EventKind.attack => colors.attack,
           EventKind.timeout => colors.side(e.timeoutSide),
           EventKind.card => switch (e.cardType!) {
             CardType.yellow => Colors.amber.shade700,
             CardType.red => Colors.red,
-            CardType.expulsion || CardType.disqualification => colors.side(e.cardSide),
+            CardType.expulsion ||
+            CardType.disqualification => colors.side(e.cardSide),
           },
           EventKind.point => colors.side(e.pointWinner),
         },
@@ -96,6 +117,7 @@ class EventTile extends StatelessWidget {
           switch (e.kind) {
             EventKind.reception => Icons.call_received,
             EventKind.substitution => Icons.swap_horiz,
+            EventKind.liberoSubstitution => Icons.sync_alt,
             EventKind.positionSwap => Icons.swap_calls,
             EventKind.attack => Icons.sports_handball,
             EventKind.timeout => Icons.pause_circle_outline,

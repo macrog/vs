@@ -552,9 +552,10 @@ class AppStore extends ChangeNotifier {
         : candidatesFor(team).map((p) => p.id).toSet();
     if (lineup.length != size ||
         lineup.toSet().length != size ||
-        !lineup.every(allowed.contains)) {
+        !lineup.every(allowed.contains) ||
+        lineup.any((id) => club.playerById(id)?.role == PlayerRole.libero)) {
       throw ArgumentError(
-        'Lineup must contain $size different eligible players',
+        'Lineup must contain $size different eligible non-libero players',
       );
     }
   }
@@ -567,7 +568,17 @@ class AppStore extends ChangeNotifier {
 
   /// Rallies can only be recorded while the current set is still undecided.
   bool canRecordRally(VolleyMatch m) =>
-      canRecord(m) && currentSetWinner(m) == null;
+      canRecord(m) &&
+      currentSetWinner(m) == null &&
+      !liberoMustLeaveFrontRow(m);
+
+  bool liberoMustLeaveFrontRow(VolleyMatch m) {
+    final state = stateOf(m);
+    final liberoId = state.activeLiberoId;
+    if (liberoId == null) return false;
+    final position = state.rotation.indexOf(liberoId) + 1;
+    return position >= 2 && position <= 4;
+  }
 
   int timeoutsUsed(VolleyMatch m, Side side) => m.events
       .where(
@@ -601,13 +612,68 @@ class AppStore extends ChangeNotifier {
     return !st.rallyInProgress && (max == 0 || st.substitutions < max);
   }
 
+  bool canLiberoSubstitute(VolleyMatch m) =>
+      liberoExchangeOptions(m).isNotEmpty;
+
+  bool hasLiberoFor(VolleyMatch m) {
+    final team = teamOf(m);
+    final pool = team == null ? club.activePlayers : candidatesFor(team);
+    return pool.any((player) => player.role == PlayerRole.libero);
+  }
+
+  /// Valid libero exchanges for the current rotation and set state.
+  List<({String outId, String inId})> liberoExchangeOptions(VolleyMatch m) {
+    final state = stateOf(m);
+    if (!canRecord(m) ||
+        currentSetWinner(m) != null ||
+        state.rallyInProgress ||
+        !state.liberoExchangeAvailable ||
+        m.settings.playersOnCourt != 6) {
+      return [];
+    }
+    final onCourt = state.rotation;
+    final team = teamOf(m);
+    final pool = team == null ? club.activePlayers : candidatesFor(team);
+    if (state.activeLiberoId case final liberoId?) {
+      final replacedId = state.liberoReplacedPlayerId;
+      if (replacedId == null) return [];
+      final replacedPlayer = club.playerById(replacedId);
+      if (replacedPlayer == null ||
+          !pool.any((player) => player.id == replacedId) ||
+          isPlayerExcluded(m, replacedId)) {
+        return [];
+      }
+      return [(outId: liberoId, inId: replacedId)];
+    }
+    final benchLiberos = pool.where(
+      (player) =>
+          player.role == PlayerRole.libero &&
+          !onCourt.contains(player.id) &&
+          !isPlayerExcluded(m, player.id),
+    );
+    if (benchLiberos.isEmpty) return [];
+    return [
+      for (var index = 0; index < onCourt.length; index++)
+        if ((index == 0 || index == 4 || index == 5) &&
+            club.playerById(onCourt[index])?.role != PlayerRole.libero &&
+            !isPlayerExcluded(m, onCourt[index]))
+          for (final libero in benchLiberos)
+            (outId: onCourt[index], inId: libero.id),
+    ];
+  }
+
   /// Eligible team players not currently on court.
   List<Player> benchFor(VolleyMatch m) {
     final onCourt = stateOf(m).rotation.toSet();
     final team = teamOf(m);
     final pool = team == null ? club.activePlayers : candidatesFor(team);
     return pool
-        .where((p) => !onCourt.contains(p.id) && !isPlayerExcluded(m, p.id))
+        .where(
+          (p) =>
+              p.role != PlayerRole.libero &&
+              !onCourt.contains(p.id) &&
+              !isPlayerExcluded(m, p.id),
+        )
         .toList();
   }
 
@@ -709,7 +775,73 @@ class AppStore extends ChangeNotifier {
     if (!onCourt.contains(outId) || !benchIds.contains(inId)) {
       throw ArgumentError('Invalid substitution');
     }
+    if (club.playerById(outId)?.role == PlayerRole.libero ||
+        club.playerById(inId)?.role == PlayerRole.libero ||
+        stateOf(m).liberoReplacedPlayerId == outId) {
+      throw ArgumentError(
+        'Libero exchanges must use the libero exchange action',
+      );
+    }
+    _checkRegularSubstitutionPair(m, outId, inId);
     _addEvent(m, kind: EventKind.substitution, playerIds: [outId, inId]);
+  }
+
+  void _checkRegularSubstitutionPair(VolleyMatch m, String outId, String inId) {
+    final starters = m.currentSet.startingLineup.toSet();
+    final partnerByStarter = <String, String>{};
+    final returnedStarters = <String>{};
+    for (final event in m.eventsForSet(m.currentSet.number)) {
+      if (event.kind != EventKind.substitution ||
+          event.disciplinarySubstitution) {
+        continue;
+      }
+      final previousOut = event.playerIds.first;
+      final previousIn = event.playerIds.last;
+      if (starters.contains(previousOut)) {
+        partnerByStarter[previousOut] = previousIn;
+      } else {
+        final starter = partnerByStarter.entries
+            .where((pair) => pair.value == previousOut)
+            .map((pair) => pair.key)
+            .firstOrNull;
+        if (starter != null) returnedStarters.add(starter);
+      }
+    }
+
+    if (starters.contains(outId)) {
+      if (partnerByStarter.containsKey(outId) || starters.contains(inId)) {
+        throw ArgumentError(
+          'A starting player can be substituted only once per set',
+        );
+      }
+      return;
+    }
+    final original = partnerByStarter.entries
+        .where((pair) => pair.value == outId)
+        .map((pair) => pair.key)
+        .firstOrNull;
+    if (original == null ||
+        inId != original ||
+        returnedStarters.contains(original)) {
+      throw ArgumentError(
+        'A substitute can only return for their original player',
+      );
+    }
+  }
+
+  void liberoSubstitute(
+    VolleyMatch m, {
+    required String outId,
+    required String inId,
+  }) {
+    if (!canLiberoSubstitute(m)) {
+      throw StateError('Libero exchange not possible now');
+    }
+    if (!liberoExchangeOptions(m)
+        .any((exchange) => exchange.outId == outId && exchange.inId == inId)) {
+      throw ArgumentError('Invalid libero exchange');
+    }
+    _addEvent(m, kind: EventKind.liberoSubstitution, playerIds: [outId, inId]);
   }
 
   /// Allowed any time the set is open, including mid-rally or once the set is decided.

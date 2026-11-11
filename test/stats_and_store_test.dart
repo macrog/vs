@@ -450,6 +450,98 @@ void main() {
   );
 
   test(
+    'regular substitutions return only as the original starter-substitute pair',
+    () async {
+      final (store, match) = await newMatch(bench: 2);
+      final starter = match.currentSet.startingLineup.first;
+      final firstSub = store.benchFor(match).first.id;
+      final otherSub = store.benchFor(match).last.id;
+
+      store.substitute(match, outId: starter, inId: firstSub);
+      expect(
+        () => store.substitute(match, outId: firstSub, inId: otherSub),
+        throwsArgumentError,
+      );
+      store.substitute(match, outId: firstSub, inId: starter);
+      expect(
+        () => store.substitute(match, outId: starter, inId: otherSub),
+        throwsArgumentError,
+      );
+    },
+  );
+
+  test(
+    'libero exchanges are role-gated, back-row-only, unlimited, and undoable',
+    () async {
+      final (store, match) = await newMatch(
+        settings: const MatchSettings(maxSubsPerSet: 1),
+        bench: 2,
+      );
+      final lineup = match.currentSet.startingLineup;
+      final libero = store.club.playerById(store.benchFor(match).first.id)!;
+      store.updatePlayer(
+        libero,
+        name: libero.name,
+        number: libero.number,
+        role: PlayerRole.libero,
+      );
+      expect(
+        store.benchFor(match).map((player) => player.id),
+        isNot(contains(libero.id)),
+      );
+      expect(store.liberoExchangeOptions(match), hasLength(3));
+      expect(
+        store.liberoExchangeOptions(match).map((exchange) => exchange.outId),
+        containsAll([lineup[0], lineup[4], lineup[5]]),
+      );
+      expect(
+        () => store.liberoSubstitute(match, outId: lineup[1], inId: libero.id),
+        throwsArgumentError,
+      );
+
+      final regularSub = store.benchFor(match).first;
+      store.substitute(match, outId: lineup[0], inId: regularSub.id);
+      expect(store.stateOf(match).substitutions, 1);
+      expect(store.canSubstitute(match), isFalse);
+      expect(store.canLiberoSubstitute(match), isTrue);
+
+      store.liberoSubstitute(match, outId: lineup[5], inId: libero.id);
+      expect(store.stateOf(match).rotation[5], libero.id);
+      expect(store.stateOf(match).substitutions, 1);
+      expect(store.canLiberoSubstitute(match), isFalse);
+      expect(match.participantIds(), contains(libero.id));
+      final restored = (await AppStore.load()).matchById(match.id)!;
+      expect(
+        computeSetState(restored.currentSet, restored.events).activeLiberoId,
+        libero.id,
+      );
+
+      store.undo(match);
+      expect(store.stateOf(match).rotation[5], lineup[5]);
+      expect(store.stateOf(match).activeLiberoId, isNull);
+      expect(store.stateOf(match).substitutions, 1);
+      expect(computeStats([match]).team.substitutions, 1);
+
+      store.liberoSubstitute(match, outId: lineup[5], inId: libero.id);
+      store.recordPoint(match, PointType.unknownWon);
+      store.recordPoint(match, PointType.unknownLost);
+      store.recordPoint(match, PointType.unknownWon);
+      expect(store.liberoMustLeaveFrontRow(match), isTrue);
+      expect(store.canRecordRally(match), isFalse);
+      expect(store.canLiberoSubstitute(match), isTrue);
+      final exit = store.liberoExchangeOptions(match).single;
+      expect(exit, (outId: libero.id, inId: lineup[5]));
+      store.liberoSubstitute(match, outId: exit.outId, inId: exit.inId);
+      expect(store.stateOf(match).activeLiberoId, isNull);
+      expect(store.stateOf(match).substitutions, 1);
+      expect(store.canLiberoSubstitute(match), isFalse);
+
+      store.recordPoint(match, PointType.unknownLost);
+      expect(store.canLiberoSubstitute(match), isTrue);
+    },
+  );
+
+  test(
     'substitutions respect the per-set limit and are blocked mid-rally',
     () async {
       final (store, m) = await newMatch(

@@ -22,6 +22,7 @@ enum EventKind {
   reception,
   point,
   substitution,
+  liberoSubstitution,
   attack,
   positionSwap,
   timeout,

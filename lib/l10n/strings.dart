@@ -398,6 +398,19 @@ class S {
 
   // Substitutions
   static String get substitution => _t('Substitution', 'Cambio');
+  static String get liberoExchange => _t('Libero exchange', 'Cambio de líbero');
+  static String liberoExchangeEvent(String playerIn, String playerOut) => _t(
+    'Libero exchange: $playerIn for $playerOut',
+    'Cambio de líbero: entra $playerIn por $playerOut',
+  );
+  static String get noLiberoExchange => _t(
+    'No eligible libero exchanges are available.',
+    'No hay cambios de líbero disponibles.',
+  );
+  static String get liberoMustLeaveFrontRow => _t(
+    'Exchange the libero out before continuing; liberos cannot play front row.',
+    'Sustituye al líbero antes de continuar; no puede jugar en primera línea.',
+  );
   static String subCount(int n, int max) => max == 0 ? '$n' : '$n/$max';
   static String get playerOut => _t('Player going out', 'Jugador que sale');
   static String get playerIn => _t('Player coming in', 'Jugador que entra');
