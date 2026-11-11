@@ -159,6 +159,42 @@ List<SetCard> cardHistory(VolleyMatch m, SetInfo set) => [
           (type: type, side: side, score: e.isPoint ? e.scoreAfter : e.scoreBefore),
 ];
 
+typedef SetHistoryEntry = ({SetPoint? point, int? pointIndex, SetTimeout? timeout, SetCard? card});
+
+List<SetHistoryEntry> setHistoryEntries(
+  List<SetPoint> points,
+  List<SetTimeout> timeouts,
+  List<SetCard> cards,
+) {
+  final entries = <SetHistoryEntry>[];
+  final remainingTimeouts = [...timeouts];
+  final remainingCards = [...cards];
+
+  void addMarkersAt(Score score) {
+    for (final timeout in remainingTimeouts.where((event) => event.score == score).toList()) {
+      entries.add((point: null, pointIndex: null, timeout: timeout, card: null));
+      remainingTimeouts.remove(timeout);
+    }
+    for (final card in remainingCards.where((event) => event.score == score).toList()) {
+      entries.add((point: null, pointIndex: null, timeout: null, card: card));
+      remainingCards.remove(card);
+    }
+  }
+
+  addMarkersAt(const Score(0, 0));
+  for (final (index, point) in points.indexed) {
+    entries.add((point: point, pointIndex: index, timeout: null, card: null));
+    addMarkersAt(point.score);
+  }
+  for (final timeout in remainingTimeouts) {
+    entries.add((point: null, pointIndex: null, timeout: timeout, card: null));
+  }
+  for (final card in remainingCards) {
+    entries.add((point: null, pointIndex: null, timeout: null, card: card));
+  }
+  return entries;
+}
+
 List<SetPoint> pointHistory(VolleyMatch m, SetInfo set) {
   var st = SetState.initial(set);
   final points = <SetPoint>[];

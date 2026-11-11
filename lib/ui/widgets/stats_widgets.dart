@@ -89,7 +89,6 @@ List<(String, String)> teamStatItems(TeamStats t, {bool includeMatches = true}) 
   (S.perfectPct, fmtPct(t.reception.perfectPct)),
   (S.avgRating, fmtAvg(t.reception.average)),
   (S.qualityPct, fmtPct(t.reception.qualityPct)),
-  (S.receptionContributionScore, fmtAvg(t.reception.contributionScore)),
 ];
 
 /// Points given away through errors, by us and by the opponent.

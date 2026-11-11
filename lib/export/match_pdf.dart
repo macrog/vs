@@ -12,7 +12,6 @@ import '../logic/match_engine.dart';
 import '../logic/stats.dart';
 import '../models/enums.dart';
 import '../models/match.dart';
-import '../models/match_event.dart';
 import '../ui/theme.dart';
 import '../ui/widgets/stats_widgets.dart' show teamStatItems;
 
@@ -414,14 +413,8 @@ pw.Widget _pointStrip(
       }
     }
   }
-  final hasMarkers = timeouts.isNotEmpty || cards.isNotEmpty;
-  final historyLength = points.length + (hasMarkers ? 1 : 0);
-  Score? scoreAt(int i) {
-    final pointIndex = i - (hasMarkers ? 1 : 0);
-    if (pointIndex < 0) return const Score(0, 0);
-    if (pointIndex >= points.length) return null;
-    return points[pointIndex].score;
-  }
+  final entries = setHistoryEntries(points, timeouts, cards);
+  final historyLength = entries.length;
 
   // Solid blend with white: 15% of the side colour, as in the app.
   PdfColor tint(Side side) {
@@ -448,10 +441,10 @@ pw.Widget _pointStrip(
             height: rowHeight,
             alignment: pw.Alignment.center,
             color:
-                i >= (hasMarkers ? 1 : 0) &&
-                    i - (hasMarkers ? 1 : 0) < points.length &&
-                    points[i - (hasMarkers ? 1 : 0)].winner == side &&
-                    inRun[i - (hasMarkers ? 1 : 0)]
+                i < historyLength &&
+                    entries[i].point != null &&
+                    entries[i].point!.winner == side &&
+                    inRun[entries[i].pointIndex!]
                 ? tint(side)
                 : null,
             child: pw.Row(
@@ -459,27 +452,22 @@ pw.Widget _pointStrip(
               mainAxisSize: pw.MainAxisSize.min,
               children: [
                 if (i < historyLength &&
-                    i >= (hasMarkers ? 1 : 0) &&
-                    i - (hasMarkers ? 1 : 0) < points.length &&
-                    points[i - (hasMarkers ? 1 : 0)].winner == side)
+                    entries[i].point != null &&
+                    entries[i].point!.winner == side)
                   pw.Text(
-                    '${side == Side.us ? points[i - (hasMarkers ? 1 : 0)].score.us : points[i - (hasMarkers ? 1 : 0)].score.them}',
+                    '${side == Side.us ? entries[i].point!.score.us : entries[i].point!.score.them}',
                     style: pw.TextStyle(
                       fontSize: 7,
                       fontWeight: pw.FontWeight.bold,
                       color: _pdfColor(side),
                     ),
                   ),
-                if (hasMarkers) ...[
-                  for (final timeout in timeouts.where(
-                    (event) => i < historyLength && event.score == scoreAt(i) && event.side == side,
-                  ))
-                    _pdfTimeoutMarker(timeout.side),
-                  for (final card in cards.where(
-                    (event) => i < historyLength && event.score == scoreAt(i) && event.side == side,
-                  ))
-                    _pdfCardMarker(card.type, side),
-                ],
+                if (i < historyLength &&
+                    entries[i].timeout != null &&
+                    entries[i].timeout!.side == side)
+                  _pdfTimeoutMarker(entries[i].timeout!.side),
+                if (i < historyLength && entries[i].card != null && entries[i].card!.side == side)
+                  _pdfCardMarker(entries[i].card!.type, side),
               ],
             ),
           ),

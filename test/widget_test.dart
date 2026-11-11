@@ -6,14 +6,89 @@ import 'package:volleyball_stats/l10n/strings.dart';
 import 'package:volleyball_stats/main.dart';
 import 'package:volleyball_stats/models/enums.dart';
 import 'package:volleyball_stats/ui/screens/live_match_screen.dart';
+import 'package:volleyball_stats/ui/screens/player_stats_screen.dart';
 import 'package:volleyball_stats/ui/screens/settings_screen.dart';
 import 'package:volleyball_stats/ui/screens/setup_screen.dart';
+import 'package:volleyball_stats/ui/store_scope.dart';
 import 'package:volleyball_stats/voice/voice_button.dart';
 
 Finder _listOf(Type screen) =>
     find.descendant(of: find.byType(screen), matching: find.byType(Scrollable)).first;
 
 void main() {
+  testWidgets('player stats swipe to adjacent dashboard players', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.load();
+    store.setLanguage(AppLanguage.en);
+    final players = [for (var i = 1; i <= 3; i++) store.addPlayer(name: 'Player $i', number: i)];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StoreScope(
+          store: store,
+          child: PlayerStatsScreen(
+            playerId: players[1].id,
+            playerIds: [for (final player in players) player.id],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('#2 Player 2'), findsOneWidget);
+    await tester.drag(find.byType(PageView), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('#3 Player 3'), findsOneWidget);
+    await tester.drag(find.byType(PageView), const Offset(500, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('#2 Player 2'), findsOneWidget);
+  });
+
+  testWidgets('away live match keeps our team and controls on the left', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1236, 2100)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.load();
+    store.setLanguage(AppLanguage.en);
+    final team = store.addTeam(name: 'Team A');
+    final lineup = [
+      for (var i = 1; i <= 6; i++)
+        store.addPlayer(name: 'Player $i', number: i, defaultPosition: i).id,
+    ];
+    for (final player in store.club.players) {
+      store.setTeamPlayer(team, player, member: true);
+    }
+    final match = store.startMatch(
+      team: team,
+      opponent: 'Opponent',
+      settings: store.defaultSettings,
+      lineup: lineup,
+      firstServer: Side.them,
+      isHome: false,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StoreScope(
+          store: store,
+          child: LiveMatchScreen(matchId: match.id),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.getCenter(find.text('Team A').first).dx,
+      lessThan(tester.getCenter(find.text('Opponent').first).dx),
+    );
+    expect(
+      tester.getCenter(find.text(S.ourPoint)).dx,
+      lessThan(tester.getCenter(find.text(S.theirPoint)).dx),
+    );
+  });
+
   testWidgets('live match: recording a point updates the scoreboard', (tester) async {
     tester.view
       ..physicalSize = const Size(1236, 2100)

@@ -577,7 +577,7 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
         setNumber: set.number,
         setsUs: sets.us,
         setsThem: sets.them,
-        teamIsHome: m.isHome,
+        teamIsHome: true,
         compact: compact,
       );
       return compact ? board : KeyedSubtree(key: key, child: board);

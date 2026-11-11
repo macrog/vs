@@ -13,6 +13,12 @@ import 'package:volleyball_stats/ui/widgets/set_analysis.dart';
 import 'package:volleyball_stats/ui/widgets/stats_widgets.dart';
 
 void main() {
+  test('team statistics omit reception contribution score', () {
+    final items = teamStatItems(TeamStats());
+
+    expect(items.map((item) => item.$1), isNot(contains(S.receptionContributionScore)));
+  });
+
   testWidgets('player column stays visible while the stats scroll sideways', (tester) async {
     tester.view
       ..physicalSize = const Size(1080, 2340)
@@ -283,5 +289,27 @@ void main() {
     expect(find.text('Lions').hitTestable(), findsOneWidget);
     expect(find.text('Rivals').hitTestable(), findsOneWidget);
     expect(find.text('23').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('point history gives each timeout and card its own column', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PointHistory(
+            points: [(winner: Side.us, score: const Score(1, 0), rotation: 1, p1: 'a')],
+            timeouts: [(side: Side.us, score: const Score(1, 0))],
+            cards: [(type: CardType.yellow, side: Side.us, score: const Score(1, 0))],
+            teamName: 'Lions',
+            opponent: 'Rivals',
+          ),
+        ),
+      ),
+    );
+
+    final pointX = tester.getCenter(find.text('1')).dx;
+    final timeoutX = tester.getCenter(find.byIcon(Icons.access_time)).dx;
+    final cardX = tester.getCenter(find.byTooltip('Yellow card: Lions')).dx;
+    expect(timeoutX - pointX, closeTo(40, 0.1));
+    expect(cardX - timeoutX, closeTo(40, 0.1));
   });
 }
