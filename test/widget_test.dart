@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -5,22 +7,134 @@ import 'package:volleyball_stats/data/app_store.dart';
 import 'package:volleyball_stats/l10n/strings.dart';
 import 'package:volleyball_stats/main.dart';
 import 'package:volleyball_stats/models/enums.dart';
+import 'package:volleyball_stats/models/match.dart';
 import 'package:volleyball_stats/ui/screens/live_match_screen.dart';
 import 'package:volleyball_stats/ui/screens/player_stats_screen.dart';
 import 'package:volleyball_stats/ui/screens/settings_screen.dart';
 import 'package:volleyball_stats/ui/screens/setup_screen.dart';
+import 'package:volleyball_stats/ui/screens/team_screen.dart';
 import 'package:volleyball_stats/ui/store_scope.dart';
+import 'package:volleyball_stats/ui/widgets/player_skills_radar.dart';
+import 'package:volleyball_stats/ui/widgets/stats_widgets.dart';
 import 'package:volleyball_stats/voice/voice_button.dart';
 
-Finder _listOf(Type screen) =>
-    find.descendant(of: find.byType(screen), matching: find.byType(Scrollable)).first;
+Finder _listOf(Type screen) => find
+    .descendant(of: find.byType(screen), matching: find.byType(Scrollable))
+    .first;
 
 void main() {
-  testWidgets('player stats swipe to adjacent dashboard players', (tester) async {
+  testWidgets('players can select a role shown under their default position', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     final store = await AppStore.load();
     store.setLanguage(AppLanguage.en);
-    final players = [for (var i = 1; i <= 3; i++) store.addPlayer(name: 'Player $i', number: i)];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StoreScope(store: store, child: const PlayersScreen()),
+      ),
+    );
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'Jordan');
+    await tester.enterText(find.byType(TextFormField).at(1), '12');
+    await tester.tap(find.byType(DropdownButtonFormField<int?>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.positionName(2)).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<PlayerRole?>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.playerRoleName(PlayerRole.libero)).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.save));
+    await tester.pumpAndSettle();
+
+    final player = store.club.activePlayers.single;
+    expect(player.role, PlayerRole.libero);
+    expect(find.text('No category · P2 · Libero'), findsOneWidget);
+  });
+
+  testWidgets(
+    'radar team comparison stays fixed when players played different matches',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final store = await AppStore.load();
+      store.setLanguage(AppLanguage.en);
+      final team = store.addTeam(name: 'Lions');
+      final players = [
+        for (var i = 1; i <= 6; i++)
+          store.addPlayer(name: 'Player $i', number: i),
+      ];
+      for (final player in players) {
+        store.setTeamPlayer(team, player, member: true);
+      }
+
+      Future<String> createCompletedMatch(String receiver, int rating) async {
+        final match = store.startMatch(
+          team: team,
+          opponent: 'Rivals',
+          settings: const MatchSettings(setsToWin: 1, pointsPerSet: 1),
+          lineup: [for (final player in players) player.id],
+          firstServer: Side.them,
+        );
+        store.recordReception(match, receiver, rating);
+        store.recordPoint(match, PointType.attackKill, playerIds: [receiver]);
+        store.endSet(match);
+        store.finishMatch(match);
+        return match.id;
+      }
+
+      final firstMatchId = await createCompletedMatch(players[0].id, 3);
+      final secondMatchId = await createCompletedMatch(players[1].id, 1);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StoreScope(
+            store: store,
+            child: PlayerStatsScreen(
+              playerId: players[0].id,
+              playerIds: [players[0].id, players[1].id],
+              comparisonMatchIds: [firstMatchId, secondMatchId],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Future<void> tapRcsAverage() async {
+        final radar = find.byType(PlayerSkillsRadar).hitTestable().first;
+        final origin = tester.getTopLeft(radar);
+        final size = tester.getSize(radar);
+        final radius = math.min(size.width * 0.32, 340 * 0.32) * 0.5;
+        final angle = -math.pi / 2 + 2 * math.pi / 5;
+        await tester.tapAt(
+          Offset(
+            origin.dx + size.width / 2 + math.cos(angle) * radius,
+            origin.dy + 175 + math.sin(angle) * radius,
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await tapRcsAverage();
+      expect(find.text('2.00'), findsOneWidget);
+      await tester.drag(find.byType(PageView), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+      await tapRcsAverage();
+      expect(find.text('2.00'), findsOneWidget);
+    },
+  );
+
+  testWidgets('player stats swipe to adjacent dashboard players', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.load();
+    store.setLanguage(AppLanguage.en);
+    final players = [
+      for (var i = 1; i <= 3; i++)
+        store.addPlayer(name: 'Player $i', number: i),
+    ];
 
     await tester.pumpWidget(
       MaterialApp(
@@ -35,16 +149,88 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('#2 Player 2'), findsOneWidget);
+    expect(find.text('#2 Player 2'), findsNWidgets(2));
+    expect(find.text(S.skillComparison), findsOneWidget);
+    expect(find.text(S.teamAverage), findsOneWidget);
+    expect(find.byType(PlayerSkillsRadar), findsWidgets);
+    expect(find.byType(StatGrid), findsNothing);
     await tester.drag(find.byType(PageView), const Offset(-500, 0));
     await tester.pumpAndSettle();
-    expect(find.text('#3 Player 3'), findsOneWidget);
+    expect(find.text('#3 Player 3'), findsNWidgets(2));
     await tester.drag(find.byType(PageView), const Offset(500, 0));
     await tester.pumpAndSettle();
-    expect(find.text('#2 Player 2'), findsOneWidget);
+    expect(find.text('#2 Player 2'), findsNWidgets(2));
   });
 
-  testWidgets('away live match keeps our team and controls on the left', (tester) async {
+  testWidgets('tapping a radar point shows player and team values', (
+    tester,
+  ) async {
+    const skills = [
+      (
+        label: 'Reception average',
+        player: 8.0,
+        average: 4.0,
+        playerText: '2.00',
+        averageText: '1.00',
+      ),
+      (
+        label: 'RCS',
+        player: 5.0,
+        average: 5.0,
+        playerText: '5.00',
+        averageText: '5.00',
+      ),
+      (
+        label: 'Quality',
+        player: 60.0,
+        average: 60.0,
+        playerText: '60%',
+        averageText: '60%',
+      ),
+      (
+        label: 'Serve efficiency',
+        player: 10.0,
+        average: 10.0,
+        playerText: '10%',
+        averageText: '10%',
+      ),
+      (
+        label: 'ACS',
+        player: 3.0,
+        average: 3.0,
+        playerText: '3.00',
+        averageText: '3.00',
+      ),
+    ];
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: PlayerSkillsRadar(
+            skills: skills,
+            playerName: 'Player A',
+            averageLabel: 'Team average',
+          ),
+        ),
+      ),
+    );
+
+    final radar = find.byType(PlayerSkillsRadar);
+    final origin = tester.getTopLeft(radar);
+    final size = tester.getSize(radar);
+    final radius = math.min(size.width * 0.32, 340 * 0.32);
+    await tester.tapAt(
+      Offset(origin.dx + size.width / 2, origin.dy + 5 + 340 / 2 - radius),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reception average'), findsOneWidget);
+    expect(find.text('2.00'), findsOneWidget);
+    expect(find.text('1.00'), findsOneWidget);
+  });
+
+  testWidgets('away live match keeps our team and controls on the left', (
+    tester,
+  ) async {
     tester.view
       ..physicalSize = const Size(1236, 2100)
       ..devicePixelRatio = 3;
@@ -89,7 +275,9 @@ void main() {
     );
   });
 
-  testWidgets('live match: recording a point updates the scoreboard', (tester) async {
+  testWidgets('live match: recording a point updates the scoreboard', (
+    tester,
+  ) async {
     tester.view
       ..physicalSize = const Size(1236, 2100)
       ..devicePixelRatio = 3;
@@ -99,7 +287,11 @@ void main() {
     store.setLanguage(AppLanguage.en);
     final team = store.addTeam(name: 'Team A');
     for (var i = 1; i <= 6; i++) {
-      final p = store.addPlayer(name: 'Player $i', number: i, defaultPosition: i);
+      final p = store.addPlayer(
+        name: 'Player $i',
+        number: i,
+        defaultPosition: i,
+      );
       store.setTeamPlayer(team, p, member: true);
     }
 
@@ -143,7 +335,10 @@ void main() {
     expect(m.events.last.timeoutSide, Side.us);
     expect(store.stateOf(m).score.us, 0);
     OutlinedButton timeoutButton(String label) => tester.widget<OutlinedButton>(
-      find.ancestor(of: find.text(label), matching: find.byType(OutlinedButton)),
+      find.ancestor(
+        of: find.text(label),
+        matching: find.byType(OutlinedButton),
+      ),
     );
     expect(find.text(S.timeoutWithRemaining(1)), findsOneWidget);
     expect(find.text(S.timeoutWithRemaining(2)), findsOneWidget);
@@ -159,7 +354,11 @@ void main() {
     expect(timeoutButton(S.timeoutWithRemaining(1)).onPressed, isNull);
     expect(timeoutButton(S.timeoutWithRemaining(2)).onPressed, isNull);
 
-    await tester.scrollUntilVisible(find.text(S.cards), 200, scrollable: _listOf(LiveMatchScreen));
+    await tester.scrollUntilVisible(
+      find.text(S.cards),
+      200,
+      scrollable: _listOf(LiveMatchScreen),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text(S.cards));
     await tester.pumpAndSettle();
@@ -184,7 +383,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(store.stateOf(store.activeMatches.single).score.us, 1);
-    expect(store.activeMatches.single.events.last.pointType, PointType.oppAttackError);
+    expect(
+      store.activeMatches.single.events.last.pointType,
+      PointType.oppAttackError,
+    );
 
     await tester.tap(find.text('Opp block out'));
     await tester.pumpAndSettle();
@@ -200,7 +402,9 @@ void main() {
     expect(find.text('Set 1 · 0–0').hitTestable(), findsOneWidget);
   });
 
-  testWidgets('voice is a paid feature: switched off and locked until bought', (tester) async {
+  testWidgets('voice is a paid feature: switched off and locked until bought', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     final store = await AppStore.load();
     store.setLanguage(AppLanguage.en);

@@ -168,6 +168,11 @@ List<_StatColumn> _statColumns(int teamOtherErrors, int totalRallies) {
     count(S.colAtt, (s) => s.attacks),
     count(S.colAE, (s) => s.attackErrors),
     pct(S.colKPct, (s) => s.killPct),
+    (
+      label: S.colAcs,
+      value: (s) => s.attackContributionScore,
+      cell: (s) => Text(fmtAvg(s.attackContributionScore)),
+    ),
     count(S.colB, (s) => s.blocks),
     count(S.colSrv, (s) => s.serves),
     count(S.colA, (s) => s.aces),

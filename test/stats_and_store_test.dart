@@ -8,6 +8,7 @@ import 'package:volleyball_stats/logic/stats.dart';
 import 'package:volleyball_stats/models/enums.dart';
 import 'package:volleyball_stats/models/match.dart';
 import 'package:volleyball_stats/models/match_event.dart';
+import 'package:volleyball_stats/models/team.dart';
 import 'package:volleyball_stats/ui/theme.dart';
 
 Future<(AppStore, VolleyMatch)> newMatch({
@@ -45,7 +46,11 @@ void main() {
     expect(store.canAddTeam, isFalse);
     for (var i = 1; i <= 14; i++) {
       expect(store.canAddPlayerTo(team), isTrue);
-      store.setTeamPlayer(team, store.addPlayer(name: 'P$i', number: i), member: true);
+      store.setTeamPlayer(
+        team,
+        store.addPlayer(name: 'P$i', number: i),
+        member: true,
+      );
     }
     expect(store.canAddPlayerTo(team), isFalse);
   });
@@ -59,6 +64,38 @@ void main() {
     expect(changed, 1);
     expect(p.categoryId, 'infantil');
   });
+
+  test(
+    'player role persists and older player data defaults to no role',
+    () async {
+      final store = await AppStore.load();
+      final player = store.addPlayer(
+        name: 'Ana',
+        number: 5,
+        role: PlayerRole.libero,
+      );
+
+      expect(
+        (await AppStore.load()).club.playerById(player.id)?.role,
+        PlayerRole.libero,
+      );
+
+      store.updatePlayer(
+        player,
+        name: player.name,
+        number: player.number,
+        role: PlayerRole.setter,
+      );
+      expect(
+        (await AppStore.load()).club.playerById(player.id)?.role,
+        PlayerRole.setter,
+      );
+      expect(
+        Player.fromJson({'id': 'old', 'name': 'Old', 'number': 1}).role,
+        isNull,
+      );
+    },
+  );
 
   test('players can play in their category or older, never younger', () async {
     final store = await AppStore.load();
@@ -88,7 +125,9 @@ void main() {
     expect(store.stateOf(m).score, before.score);
     expect(store.stateOf(m).rotation, before.rotation);
     expect(store.stateOf(m).rallyInProgress, isTrue);
-    expect(timeoutHistory(m, m.currentSet), [(side: Side.us, score: const Score(0, 0))]);
+    expect(timeoutHistory(m, m.currentSet), [
+      (side: Side.us, score: const Score(0, 0)),
+    ]);
 
     final loaded = (await AppStore.load()).matchById(m.id)!;
     expect(loaded.events.last.timeoutSide, Side.us);
@@ -97,38 +136,45 @@ void main() {
     expect(timeoutHistory(m, m.currentSet), isEmpty);
   });
 
-  test('timeouts are limited per team and opponent must wait for a point', () async {
-    final (store, m) = await newMatch();
+  test(
+    'timeouts are limited per team and opponent must wait for a point',
+    () async {
+      final (store, m) = await newMatch();
 
-    expect(store.canRecordTimeout(m, Side.us), isTrue);
-    expect(store.canRecordTimeout(m, Side.them), isTrue);
-    store.recordTimeout(m, Side.us);
-    expect(store.timeoutsUsed(m, Side.us), 1);
-    expect(store.canRecordTimeout(m, Side.them), isFalse);
-    expect(store.canRecordTimeout(m, Side.us), isFalse);
-    expect(() => store.recordTimeout(m, Side.them), throwsStateError);
+      expect(store.canRecordTimeout(m, Side.us), isTrue);
+      expect(store.canRecordTimeout(m, Side.them), isTrue);
+      store.recordTimeout(m, Side.us);
+      expect(store.timeoutsUsed(m, Side.us), 1);
+      expect(store.canRecordTimeout(m, Side.them), isFalse);
+      expect(store.canRecordTimeout(m, Side.us), isFalse);
+      expect(() => store.recordTimeout(m, Side.them), throwsStateError);
 
-    store.recordPoint(m, PointType.unknownWon);
-    expect(store.canRecordTimeout(m, Side.us), isTrue);
-    expect(store.canRecordTimeout(m, Side.them), isTrue);
-    store.recordTimeout(m, Side.us);
-    expect(store.timeoutsUsed(m, Side.us), 2);
-    expect(store.canRecordTimeout(m, Side.us), isFalse);
-    expect(() => store.recordTimeout(m, Side.us), throwsStateError);
+      store.recordPoint(m, PointType.unknownWon);
+      expect(store.canRecordTimeout(m, Side.us), isTrue);
+      expect(store.canRecordTimeout(m, Side.them), isTrue);
+      store.recordTimeout(m, Side.us);
+      expect(store.timeoutsUsed(m, Side.us), 2);
+      expect(store.canRecordTimeout(m, Side.us), isFalse);
+      expect(() => store.recordTimeout(m, Side.us), throwsStateError);
 
-    store.recordPoint(m, PointType.unknownWon);
-    expect(store.canRecordTimeout(m, Side.them), isTrue);
-    store.recordTimeout(m, Side.them);
-    expect(store.timeoutsUsed(m, Side.them), 1);
-    expect(store.canRecordTimeout(m, Side.us), isFalse);
+      store.recordPoint(m, PointType.unknownWon);
+      expect(store.canRecordTimeout(m, Side.them), isTrue);
+      store.recordTimeout(m, Side.them);
+      expect(store.timeoutsUsed(m, Side.them), 1);
+      expect(store.canRecordTimeout(m, Side.us), isFalse);
 
-    store.endSet(m);
-    store.startNextSet(m, lineup: m.currentSet.startingLineup, firstServer: Side.us);
-    expect(store.timeoutsUsed(m, Side.us), 0);
-    expect(store.timeoutsUsed(m, Side.them), 0);
-    expect(store.canRecordTimeout(m, Side.us), isTrue);
-    expect(store.canRecordTimeout(m, Side.them), isTrue);
-  });
+      store.endSet(m);
+      store.startNextSet(
+        m,
+        lineup: m.currentSet.startingLineup,
+        firstServer: Side.us,
+      );
+      expect(store.timeoutsUsed(m, Side.us), 0);
+      expect(store.timeoutsUsed(m, Side.them), 0);
+      expect(store.canRecordTimeout(m, Side.us), isTrue);
+      expect(store.canRecordTimeout(m, Side.them), isTrue);
+    },
+  );
 
   test('red cards award a point to the other side and update serve', () async {
     final (store, m) = await newMatch(firstServer: Side.them);
@@ -157,70 +203,87 @@ void main() {
     expect(otherStore.stateOf(otherMatch).serving, Side.them);
   });
 
-  test('expulsion replaces a player without using a normal substitution', () async {
-    final (store, m) = await newMatch(
-      firstServer: Side.them,
-      settings: const MatchSettings(maxSubsPerSet: 1),
-      bench: 2,
-    );
-    final firstState = store.stateOf(m);
-    store.substitute(m, outId: firstState.rotation.last, inId: store.benchFor(m).first.id);
-    final before = store.stateOf(m);
-    expect(before.substitutions, 1);
-    expect(store.canSubstitute(m), isFalse);
-    final expelled = before.rotation.first;
-    final replacement = store.benchFor(m).first.id;
+  test(
+    'expulsion replaces a player without using a normal substitution',
+    () async {
+      final (store, m) = await newMatch(
+        firstServer: Side.them,
+        settings: const MatchSettings(maxSubsPerSet: 1),
+        bench: 2,
+      );
+      final firstState = store.stateOf(m);
+      store.substitute(
+        m,
+        outId: firstState.rotation.last,
+        inId: store.benchFor(m).first.id,
+      );
+      final before = store.stateOf(m);
+      expect(before.substitutions, 1);
+      expect(store.canSubstitute(m), isFalse);
+      final expelled = before.rotation.first;
+      final replacement = store.benchFor(m).first.id;
 
-    store.recordCard(
-      m,
-      type: CardType.expulsion,
-      side: Side.us,
-      playerId: expelled,
-      replacementId: replacement,
-    );
+      store.recordCard(
+        m,
+        type: CardType.expulsion,
+        side: Side.us,
+        playerId: expelled,
+        replacementId: replacement,
+      );
 
-    expect(store.stateOf(m).score, before.score);
-    expect(store.stateOf(m).substitutions, 1);
-    expect(store.canSubstitute(m), isFalse);
-    expect(store.stateOf(m).rotation.first, replacement);
-    expect(store.isPlayerExcluded(m, expelled), isTrue);
-    expect(store.benchFor(m).map((p) => p.id), isNot(contains(expelled)));
-    expect(m.events.last.disciplinarySubstitution, isTrue);
+      expect(store.stateOf(m).score, before.score);
+      expect(store.stateOf(m).substitutions, 1);
+      expect(store.canSubstitute(m), isFalse);
+      expect(store.stateOf(m).rotation.first, replacement);
+      expect(store.isPlayerExcluded(m, expelled), isTrue);
+      expect(store.benchFor(m).map((p) => p.id), isNot(contains(expelled)));
+      expect(m.events.last.disciplinarySubstitution, isTrue);
 
-    expect(store.undo(m)?.cardType, CardType.expulsion);
-    expect(store.stateOf(m).rotation, before.rotation);
-    expect(store.isPlayerExcluded(m, expelled), isFalse);
-  });
+      expect(store.undo(m)?.cardType, CardType.expulsion);
+      expect(store.stateOf(m).rotation, before.rotation);
+      expect(store.isPlayerExcluded(m, expelled), isFalse);
+    },
+  );
 
-  test('disqualification prevents a player from starting another set', () async {
-    final (store, m) = await newMatch(bench: 1);
-    final disqualified = store.stateOf(m).rotation.first;
-    store.recordCard(
-      m,
-      type: CardType.disqualification,
-      side: Side.us,
-      playerId: disqualified,
-      replacementId: store.benchFor(m).first.id,
-    );
-    store.endSet(m);
+  test(
+    'disqualification prevents a player from starting another set',
+    () async {
+      final (store, m) = await newMatch(bench: 1);
+      final disqualified = store.stateOf(m).rotation.first;
+      store.recordCard(
+        m,
+        type: CardType.disqualification,
+        side: Side.us,
+        playerId: disqualified,
+        replacementId: store.benchFor(m).first.id,
+      );
+      store.endSet(m);
 
-    expect(
-      () => store.startNextSet(m, lineup: m.currentSet.startingLineup, firstServer: Side.us),
-      throwsArgumentError,
-    );
-    expect(store.isPlayerDisqualified(m, disqualified), isTrue);
-  });
+      expect(
+        () => store.startNextSet(
+          m,
+          lineup: m.currentSet.startingLineup,
+          firstServer: Side.us,
+        ),
+        throwsArgumentError,
+      );
+      expect(store.isPlayerDisqualified(m, disqualified), isTrue);
+    },
+  );
 
-  test('players that age out stay listed but are not offered for matches', () async {
-    final store = await AppStore.load();
-    final p = store.addPlayer(name: 'Ana', number: 5, birthYear: 2015);
-    store.reassignCategories(year: 2026);
-    final team = store.addTeam(name: 'A', categoryId: 'alevin');
-    store.setTeamPlayer(team, p, member: true);
-    store.reassignCategories(year: 2028);
-    expect(store.club.rosterOf(team), [p]);
-    expect(store.candidatesFor(team), isEmpty);
-  });
+  test(
+    'players that age out stay listed but are not offered for matches',
+    () async {
+      final store = await AppStore.load();
+      final p = store.addPlayer(name: 'Ana', number: 5, birthYear: 2015);
+      store.reassignCategories(year: 2026);
+      final team = store.addTeam(name: 'A', categoryId: 'alevin');
+      store.setTeamPlayer(team, p, member: true);
+      store.reassignCategories(year: 2028);
+      expect(store.club.rosterOf(team), [p]);
+      expect(store.candidatesFor(team), isEmpty);
+    },
+  );
 
   test('attack % = kills / (kills + errors + in-play attempts)', () async {
     final (store, m) = await newMatch(firstServer: Side.us);
@@ -262,21 +325,24 @@ void main() {
     expect(S.navHome, 'Home');
   });
 
-  test('player points = kills + aces + blocks, block point to every blocker', () async {
-    final (store, m) = await newMatch(firstServer: Side.us);
-    final rot = store.stateOf(m).rotation;
-    final server = rot.first;
-    store.recordPoint(m, PointType.serviceAce, playerIds: [server]);
-    store.recordPoint(m, PointType.serviceAce, playerIds: [server]);
-    store.recordPoint(m, PointType.attackKill, playerIds: [server]);
-    store.recordPoint(m, PointType.blockPoint, playerIds: [server, rot[2]]);
-    store.recordPoint(m, PointType.oppAttackError);
+  test(
+    'player points = kills + aces + blocks, block point to every blocker',
+    () async {
+      final (store, m) = await newMatch(firstServer: Side.us);
+      final rot = store.stateOf(m).rotation;
+      final server = rot.first;
+      store.recordPoint(m, PointType.serviceAce, playerIds: [server]);
+      store.recordPoint(m, PointType.serviceAce, playerIds: [server]);
+      store.recordPoint(m, PointType.attackKill, playerIds: [server]);
+      store.recordPoint(m, PointType.blockPoint, playerIds: [server, rot[2]]);
+      store.recordPoint(m, PointType.oppAttackError);
 
-    final report = computeStats([m]);
-    expect(report.player(server).points, 4);
-    expect(report.player(rot[2]).points, 1);
-    expect(report.team.blocks, 1);
-  });
+      final report = computeStats([m]);
+      expect(report.player(server).points, 4);
+      expect(report.player(rot[2]).points, 1);
+      expect(report.team.blocks, 1);
+    },
+  );
 
   test('free points given and received; events filtered by player', () async {
     final (store, m) = await newMatch(firstServer: Side.us);
@@ -294,10 +360,16 @@ void main() {
     expect(t.pointsGiven, 3);
     expect(t.pointsReceived, 3);
     expect(t.otherErrors, 1);
-    expect(computeStats([m], setNumber: m.currentSet.number).team.otherErrors, 1);
+    expect(
+      computeStats([m], setNumber: m.currentSet.number).team.otherErrors,
+      1,
+    );
 
     expect(m.events.where((e) => e.involves(server)).length, 1);
-    expect(m.events.where((e) => e.involves(rot[3])).single.pointType, PointType.attackError);
+    expect(
+      m.events.where((e) => e.involves(rot[3])).single.pointType,
+      PointType.attackError,
+    );
     expect(computeStats([m]).player(rot[2]).otherErrors, 1);
   });
 
@@ -313,10 +385,21 @@ void main() {
     final report = computeStats([match]);
     expect(report.team.totalRallies, 2);
     expect(report.player(startingLineup.first).ralliesPlayed, 1);
-    expect(report.player(startingLineup.first).involvementPct(report.team.totalRallies), 50);
+    expect(
+      report
+          .player(startingLineup.first)
+          .involvementPct(report.team.totalRallies),
+      50,
+    );
     expect(report.player(substitute).ralliesPlayed, 1);
-    expect(report.player(substitute).involvementPct(report.team.totalRallies), 50);
-    expect(report.player(startingLineup[1]).involvementPct(report.team.totalRallies), 100);
+    expect(
+      report.player(substitute).involvementPct(report.team.totalRallies),
+      50,
+    );
+    expect(
+      report.player(startingLineup[1]).involvementPct(report.team.totalRallies),
+      100,
+    );
     expect(PlayerStats().involvementPct(0), isNull);
   });
 
@@ -342,40 +425,51 @@ void main() {
     expect(store.canRecordRally(m), isTrue);
   });
 
-  test('substitution replaces the player in the same position; undo restores', () async {
-    final (store, m) = await newMatch(firstServer: Side.us, bench: 2);
-    final before = store.stateOf(m).rotation;
-    final sub = store.benchFor(m).first.id;
+  test(
+    'substitution replaces the player in the same position; undo restores',
+    () async {
+      final (store, m) = await newMatch(firstServer: Side.us, bench: 2);
+      final before = store.stateOf(m).rotation;
+      final sub = store.benchFor(m).first.id;
 
-    store.substitute(m, outId: before.first, inId: sub);
-    final after = store.stateOf(m);
-    expect(after.rotation.first, sub);
-    expect(after.rotation.skip(1), before.skip(1));
-    expect(after.substitutions, 1);
-    expect(m.participantIds(), contains(sub));
+      store.substitute(m, outId: before.first, inId: sub);
+      final after = store.stateOf(m);
+      expect(after.rotation.first, sub);
+      expect(after.rotation.skip(1), before.skip(1));
+      expect(after.substitutions, 1);
+      expect(m.participantIds(), contains(sub));
 
-    // The substitute now serves from position 1.
-    store.recordPoint(m, PointType.serviceAce, playerIds: [sub]);
-    expect(computeStats([m]).player(sub).aces, 1);
+      // The substitute now serves from position 1.
+      store.recordPoint(m, PointType.serviceAce, playerIds: [sub]);
+      expect(computeStats([m]).player(sub).aces, 1);
 
-    store.undo(m);
-    store.undo(m);
-    expect(store.stateOf(m).rotation, before);
-  });
+      store.undo(m);
+      store.undo(m);
+      expect(store.stateOf(m).rotation, before);
+    },
+  );
 
-  test('substitutions respect the per-set limit and are blocked mid-rally', () async {
-    final (store, m) = await newMatch(settings: const MatchSettings(maxSubsPerSet: 1), bench: 2);
-    final rot = store.stateOf(m).rotation;
-    store.recordReception(m, rot[4], 2);
-    expect(store.canSubstitute(m), isFalse);
-    store.recordPoint(m, PointType.unknownLost);
+  test(
+    'substitutions respect the per-set limit and are blocked mid-rally',
+    () async {
+      final (store, m) = await newMatch(
+        settings: const MatchSettings(maxSubsPerSet: 1),
+        bench: 2,
+      );
+      final rot = store.stateOf(m).rotation;
+      store.recordReception(m, rot[4], 2);
+      expect(store.canSubstitute(m), isFalse);
+      store.recordPoint(m, PointType.unknownLost);
 
-    store.substitute(m, outId: rot[2], inId: store.benchFor(m).first.id);
-    expect(store.canSubstitute(m), isFalse);
-  });
+      store.substitute(m, outId: rot[2], inId: store.benchFor(m).first.id);
+      expect(store.canSubstitute(m), isFalse);
+    },
+  );
 
   test('four-player match rotates through four positions', () async {
-    final (store, m) = await newMatch(settings: const MatchSettings(playersOnCourt: 4));
+    final (store, m) = await newMatch(
+      settings: const MatchSettings(playersOnCourt: 4),
+    );
     final start = store.stateOf(m).rotation;
     expect(start, hasLength(4));
     store.recordPoint(m, PointType.unknownWon);
@@ -389,7 +483,11 @@ void main() {
       id: 'm',
       teamId: 't',
       opponent: 'X',
-      settings: const MatchSettings(setsToWin: 2, pointsPerSet: 21, pointsLastSet: 11),
+      settings: const MatchSettings(
+        setsToWin: 2,
+        pointsPerSet: 21,
+        pointsLastSet: 11,
+      ),
       createdAt: DateTime(2026),
     );
     expect(m.maxSets, 3);
@@ -418,7 +516,11 @@ void main() {
       store.recordPoint(m, PointType.attackKill);
     }
     store.endSet(m);
-    store.startNextSet(m, lineup: m.sets.first.startingLineup, firstServer: Side.them);
+    store.startNextSet(
+      m,
+      lineup: m.sets.first.startingLineup,
+      firstServer: Side.them,
+    );
     store.recordPoint(m, PointType.blockPoint);
 
     expect(computeStats([m], setNumber: 1).team.kills, 5);
@@ -446,7 +548,9 @@ void main() {
   });
 
   test('last used match rules become the default', () async {
-    await newMatch(settings: const MatchSettings(playersOnCourt: 4, pointsPerSet: 15));
+    await newMatch(
+      settings: const MatchSettings(playersOnCourt: 4, pointsPerSet: 15),
+    );
     final reloaded = await AppStore.load();
     expect(reloaded.defaultSettings.playersOnCourt, 4);
     expect(reloaded.defaultSettings.pointsPerSet, 15);
@@ -486,17 +590,72 @@ void main() {
     expect(s.serveEfficiencyPct, closeTo(-6.67, 0.01));
   });
 
-  test('reception 0 gives the opponent the point and counts as a reception error', () async {
-    final (store, m) = await newMatch();
-    final receiver = store.stateOf(m).rotation[4];
-    store.recordReception(m, receiver, 0);
+  test('team serve efficiency uses aggregate serves, aces, and errors', () {
+    final team = TeamStats()
+      ..serves = 177
+      ..aces = 37
+      ..serviceErrors = 19;
 
-    expect(store.stateOf(m).score, const Score(0, 1));
-    final report = computeStats([m]);
-    expect(report.team.receptionErrors, 1);
-    expect(report.player(receiver).receptionErrors, 1);
-    expect(report.player(receiver).reception.counts[0], 1);
+    expect(team.serveEfficiencyPct, closeTo(10.16949, 0.00001));
   });
+
+  test('attack contribution score rewards production and volume', () {
+    final lowVolume = PlayerStats()..kills = 1;
+    final highVolume = PlayerStats()
+      ..kills = 10
+      ..attackAttempts = 2;
+
+    expect(PlayerStats().attackContributionScore, isNull);
+    expect(lowVolume.attackContributionScore, 1);
+    expect(highVolume.attackContributionScore, closeTo(2.88675, 0.00001));
+  });
+
+  test(
+    'average player contribution metrics do not use aggregate team volume',
+    () {
+      final firstReceiver = PlayerStats();
+      for (var i = 0; i < 16; i++) {
+        firstReceiver.reception.add(2);
+      }
+      final secondReceiver = PlayerStats();
+      for (var i = 0; i < 9; i++) {
+        secondReceiver.reception.add(3);
+      }
+      final noReception = PlayerStats();
+
+      expect(
+        averagePlayerMetric([
+          firstReceiver,
+          secondReceiver,
+          noReception,
+        ], (stats) => stats.reception.contributionScore),
+        8.5,
+      );
+      expect(
+        averagePlayerMetric([
+          firstReceiver,
+          secondReceiver,
+          noReception,
+        ], (stats) => stats.attackContributionScore),
+        isNull,
+      );
+    },
+  );
+
+  test(
+    'reception 0 gives the opponent the point and counts as a reception error',
+    () async {
+      final (store, m) = await newMatch();
+      final receiver = store.stateOf(m).rotation[4];
+      store.recordReception(m, receiver, 0);
+
+      expect(store.stateOf(m).score, const Score(0, 1));
+      final report = computeStats([m]);
+      expect(report.team.receptionErrors, 1);
+      expect(report.player(receiver).receptionErrors, 1);
+      expect(report.player(receiver).reception.counts[0], 1);
+    },
+  );
 
   test('reception errors aggregate across matches', () async {
     final (store, first) = await newMatch();
@@ -532,7 +691,11 @@ void main() {
     final after = store.stateOf(m);
     expect(after.serving, Side.us);
     expect(after.rotation.first, st.rotation[1]);
-    store.recordPoint(m, PointType.serviceAce, playerIds: [after.rotation.first]);
+    store.recordPoint(
+      m,
+      PointType.serviceAce,
+      playerIds: [after.rotation.first],
+    );
 
     final report = computeStats([m]);
     expect(report.team.kills, 1);
@@ -543,20 +706,27 @@ void main() {
     expect(report.player(st.rotation[4]).reception.perfectPct, 100);
   });
 
-  test('block point credits every blocker but counts once for the team', () async {
-    final (store, m) = await newMatch(firstServer: Side.us);
-    final rot = store.stateOf(m).rotation;
-    store.recordPoint(m, PointType.blockPoint, playerIds: [rot[1], rot[2]]);
-    final report = computeStats([m]);
-    expect(report.team.blocks, 1);
-    expect(report.player(rot[1]).blocks, 1);
-    expect(report.player(rot[2]).blocks, 1);
-  });
+  test(
+    'block point credits every blocker but counts once for the team',
+    () async {
+      final (store, m) = await newMatch(firstServer: Side.us);
+      final rot = store.stateOf(m).rotation;
+      store.recordPoint(m, PointType.blockPoint, playerIds: [rot[1], rot[2]]);
+      final report = computeStats([m]);
+      expect(report.team.blocks, 1);
+      expect(report.player(rot[1]).blocks, 1);
+      expect(report.player(rot[2]).blocks, 1);
+    },
+  );
 
   test('undo restores score, serve, rotation and statistics', () async {
     final (store, m) = await newMatch();
     final initial = store.stateOf(m);
-    store.recordPoint(m, PointType.attackKill, playerIds: [initial.rotation[3]]);
+    store.recordPoint(
+      m,
+      PointType.attackKill,
+      playerIds: [initial.rotation[3]],
+    );
     expect(store.stateOf(m).rotation, isNot(initial.rotation));
 
     store.undo(m);
@@ -577,33 +747,46 @@ void main() {
     expect(store.stateOf(m).score, const Score(1, 0));
   });
 
-  test('set duration runs from the first point to End set; reopening clears it', () async {
-    final (store, m) = await newMatch();
-    final set = m.currentSet;
-    store.recordReception(m, store.stateOf(m).rotation.first, 2);
-    store.endSet(m);
-    expect(setDuration(m, set), isNull);
-    store.undo(m);
+  test(
+    'set duration runs from the first point to End set; reopening clears it',
+    () async {
+      final (store, m) = await newMatch();
+      final set = m.currentSet;
+      store.recordReception(m, store.stateOf(m).rotation.first, 2);
+      store.endSet(m);
+      expect(setDuration(m, set), isNull);
+      store.undo(m);
 
-    store.recordPoint(m, PointType.unknownWon);
-    expect(setDuration(m, set), isNull);
-    store.endSet(m);
-    expect(set.endedAt, isNotNull);
-    expect(setDuration(m, set), isNotNull);
+      store.recordPoint(m, PointType.unknownWon);
+      expect(setDuration(m, set), isNull);
+      store.endSet(m);
+      expect(set.endedAt, isNotNull);
+      expect(setDuration(m, set), isNotNull);
 
-    store.undo(m);
-    expect(set.endedAt, isNull);
-    expect(setDuration(m, set), isNull);
-  });
+      store.undo(m);
+      expect(set.endedAt, isNull);
+      expect(setDuration(m, set), isNull);
+    },
+  );
 
-  test('high contrast theme: side and rating colours reach 7:1 against white', () {
-    final colors = buildTheme(AppThemeKind.highContrast).extension<StatColors>()!;
-    double contrast(Color c) => 1.05 / (c.computeLuminance() + 0.05);
-    for (final c in [colors.us, colors.them, colors.neutral, colors.attack, ...colors.ratings]) {
-      expect(contrast(c), greaterThanOrEqualTo(7), reason: c.toString());
-    }
-    expect(buildTheme().extension<StatColors>(), isNull);
-  });
+  test(
+    'high contrast theme: side and rating colours reach 7:1 against white',
+    () {
+      final colors = buildTheme(AppThemeKind.highContrast)
+          .extension<StatColors>()!;
+      double contrast(Color c) => 1.05 / (c.computeLuminance() + 0.05);
+      for (final c in [
+        colors.us,
+        colors.them,
+        colors.neutral,
+        colors.attack,
+        ...colors.ratings,
+      ]) {
+        expect(contrast(c), greaterThanOrEqualTo(7), reason: c.toString());
+      }
+      expect(buildTheme().extension<StatColors>(), isNull);
+    },
+  );
 
   test('set duration is shown rounded to whole minutes', () {
     expect(fmtMinutes(const Duration(minutes: 25, seconds: 40)), '26 min');
@@ -621,29 +804,32 @@ void main() {
     expect(reloaded.currentSet.endedAt, m.currentSet.endedAt);
   });
 
-  test('position swap fixes the lineup, survives a restart and can be undone', () async {
-    final (store, m) = await newMatch(firstServer: Side.us);
-    final before = store.stateOf(m).rotation;
-    final (p1, p4) = (before[0], before[3]);
+  test(
+    'position swap fixes the lineup, survives a restart and can be undone',
+    () async {
+      final (store, m) = await newMatch(firstServer: Side.us);
+      final before = store.stateOf(m).rotation;
+      final (p1, p4) = (before[0], before[3]);
 
-    store.swapPositions(m, p1, p4);
-    final after = store.stateOf(m);
-    expect(after.rotation[0], p4);
-    expect(after.rotation[3], p1);
-    expect(after.substitutions, 0);
-    expect(() => store.swapPositions(m, p1, p1), throwsArgumentError);
+      store.swapPositions(m, p1, p4);
+      final after = store.stateOf(m);
+      expect(after.rotation[0], p4);
+      expect(after.rotation[3], p1);
+      expect(after.substitutions, 0);
+      expect(() => store.swapPositions(m, p1, p1), throwsArgumentError);
 
-    // The new P1 serves from now on.
-    store.recordPoint(m, PointType.serviceAce);
-    expect(computeStats([m]).player(p4).aces, 1);
-    await Future<void>.delayed(Duration.zero);
-    final reloaded = (await AppStore.load()).matchById(m.id)!;
-    expect(store.stateOf(reloaded).rotation, store.stateOf(m).rotation);
+      // The new P1 serves from now on.
+      store.recordPoint(m, PointType.serviceAce);
+      expect(computeStats([m]).player(p4).aces, 1);
+      await Future<void>.delayed(Duration.zero);
+      final reloaded = (await AppStore.load()).matchById(m.id)!;
+      expect(store.stateOf(reloaded).rotation, store.stateOf(m).rotation);
 
-    store.undo(m);
-    store.undo(m);
-    expect(store.stateOf(m).rotation, before);
-  });
+      store.undo(m);
+      store.undo(m);
+      expect(store.stateOf(m).rotation, before);
+    },
+  );
 
   test('completed matches cannot be changed', () async {
     final (store, m) = await newMatch();

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../l10n/strings.dart';
+import '../../models/enums.dart';
 import '../../models/team.dart';
 import '../store_scope.dart';
 import '../widgets/dialogs.dart';
@@ -13,10 +14,19 @@ class PlayersScreen extends StatelessWidget {
 
   Future<void> _edit(BuildContext context, Player? player) async {
     final store = StoreScope.read(context);
-    final result = await showDialog<({String name, int number, int? birthYear, int? position})>(
-      context: context,
-      builder: (_) => _PlayerDialog(club: store.club, player: player),
-    );
+    final result =
+        await showDialog<
+          ({
+            String name,
+            int number,
+            int? birthYear,
+            int? position,
+            PlayerRole? role,
+          })
+        >(
+          context: context,
+          builder: (_) => _PlayerDialog(club: store.club, player: player),
+        );
     if (result == null) return;
     if (player == null) {
       store.addPlayer(
@@ -24,6 +34,7 @@ class PlayersScreen extends StatelessWidget {
         number: result.number,
         birthYear: result.birthYear,
         defaultPosition: result.position,
+        role: result.role,
       );
     } else {
       store.updatePlayer(
@@ -32,13 +43,16 @@ class PlayersScreen extends StatelessWidget {
         number: result.number,
         birthYear: result.birthYear,
         defaultPosition: result.position,
+        role: result.role,
       );
     }
   }
 
   Future<void> _remove(BuildContext context, Player player) async {
     final store = StoreScope.read(context);
-    final used = store.matches.any((m) => m.participantIds().contains(player.id));
+    final used = store.matches.any(
+      (m) => m.participantIds().contains(player.id),
+    );
     final ok = await confirmAction(
       context,
       title: S.removePlayerQ(player.label),
@@ -69,13 +83,21 @@ class PlayersScreen extends StatelessWidget {
     final store = StoreScope.of(context);
     final club = store.club;
     final players = club.activePlayers;
+    final playerIds = players.map((player) => player.id).toSet();
+    final comparisonMatchIds = [
+      for (final match in store.matches)
+        if (match.isCompleted && match.participantIds().any(playerIds.contains))
+          match.id,
+    ];
     final year = store.categoriesYear;
     return Scaffold(
       appBar: AppBar(
         title: Text(S.navPlayers),
         actions: [
           TextButton.icon(
-            onPressed: players.isEmpty ? null : () => _updateCategories(context),
+            onPressed: players.isEmpty
+                ? null
+                : () => _updateCategories(context),
             icon: const Icon(Icons.autorenew),
             label: Text(S.updateCategories),
           ),
@@ -92,29 +114,49 @@ class PlayersScreen extends StatelessWidget {
           if (year != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Text(S.categoriesYear(year), style: Theme.of(context).textTheme.bodySmall),
+              child: Text(
+                S.categoriesYear(year),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
           if (players.isEmpty)
-            Padding(padding: const EdgeInsets.all(16), child: Text(S.noPlayers)),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(S.noPlayers),
+            ),
           for (final p in players)
             ListTile(
               leading: CircleAvatar(child: Text('${p.number}')),
               title: Text(p.name),
-              subtitle: Text([
+              subtitle: Text(
                 [
-                  club.categoryById(p.categoryId)?.name ?? S.noCategory,
-                  if (p.birthYear != null) '${p.birthYear}',
-                  if (p.defaultPosition != null) S.positionShort(p.defaultPosition!),
-                ].join(' · '),
-                if (club.teams.any((t) => t.playerIds.contains(p.id)))
-                  club.teams.where((t) => t.playerIds.contains(p.id)).map((t) => t.name).join(', '),
-              ].join('\n')),
+                  [
+                    club.categoryById(p.categoryId)?.name ?? S.noCategory,
+                    if (p.birthYear != null) '${p.birthYear}',
+                    if (p.defaultPosition != null)
+                      S.positionShort(p.defaultPosition!),
+                    if (p.role != null) S.playerRoleName(p.role!),
+                  ].join(' · '),
+                  if (club.teams.any((t) => t.playerIds.contains(p.id)))
+                    club.teams
+                        .where((t) => t.playerIds.contains(p.id))
+                        .map((t) => t.name)
+                        .join(', '),
+                ].join('\n'),
+              ),
               isThreeLine: club.teams.any((t) => t.playerIds.contains(p.id)),
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => PlayerStatsScreen(playerId: p.id)),
+                MaterialPageRoute(
+                  builder: (_) => PlayerStatsScreen(
+                    playerId: p.id,
+                    playerIds: [for (final player in players) player.id],
+                    comparisonMatchIds: comparisonMatchIds,
+                  ),
+                ),
               ),
               trailing: PopupMenuButton<bool>(
-                onSelected: (edit) => edit ? _edit(context, p) : _remove(context, p),
+                onSelected: (edit) =>
+                    edit ? _edit(context, p) : _remove(context, p),
                 itemBuilder: (_) => [
                   PopupMenuItem(value: true, child: Text(S.edit)),
                   PopupMenuItem(value: false, child: Text(S.delete)),
@@ -140,9 +182,14 @@ class _PlayerDialog extends StatefulWidget {
 class _PlayerDialogState extends State<_PlayerDialog> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.player?.name);
-  late final _number = TextEditingController(text: widget.player?.number.toString());
-  late final _birthYear = TextEditingController(text: widget.player?.birthYear?.toString());
+  late final _number = TextEditingController(
+    text: widget.player?.number.toString(),
+  );
+  late final _birthYear = TextEditingController(
+    text: widget.player?.birthYear?.toString(),
+  );
   late int? _position = widget.player?.defaultPosition;
+  late PlayerRole? _role = widget.player?.role;
 
   @override
   void dispose() {
@@ -159,6 +206,7 @@ class _PlayerDialogState extends State<_PlayerDialog> {
       number: int.parse(_number.text),
       birthYear: int.tryParse(_birthYear.text),
       position: _position,
+      role: _role,
     ));
   }
 
@@ -186,14 +234,16 @@ class _PlayerDialogState extends State<_PlayerDialog> {
                 autofocus: true,
                 textCapitalization: TextCapitalization.words,
                 decoration: InputDecoration(labelText: S.playerName),
-                validator: (v) => v == null || v.trim().isEmpty ? S.nameRequired : null,
+                validator: (v) =>
+                    v == null || v.trim().isEmpty ? S.nameRequired : null,
               ),
               TextFormField(
                 controller: _number,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: InputDecoration(labelText: S.jerseyNumber),
-                validator: (v) => int.tryParse(v ?? '') == null ? S.numberInvalid : null,
+                validator: (v) =>
+                    int.tryParse(v ?? '') == null ? S.numberInvalid : null,
               ),
               TextFormField(
                 controller: _birthYear,
@@ -210,7 +260,9 @@ class _PlayerDialogState extends State<_PlayerDialog> {
                 validator: (v) {
                   if (v == null || v.isEmpty) return null;
                   final y = int.tryParse(v);
-                  return y == null || y < 1900 || y > currentYear ? S.birthYearInvalid : null;
+                  return y == null || y < 1900 || y > currentYear
+                      ? S.birthYearInvalid
+                      : null;
                 },
               ),
               const SizedBox(height: 8),
@@ -225,12 +277,34 @@ class _PlayerDialogState extends State<_PlayerDialog> {
                 ],
                 onChanged: (v) => setState(() => _position = v),
               ),
+              DropdownButtonFormField<PlayerRole?>(
+                initialValue: _role,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: S.playerRole,
+                  helperText: _role == null
+                      ? null
+                      : S.playerRoleDescription(_role!),
+                ),
+                items: [
+                  DropdownMenuItem(value: null, child: Text(S.none)),
+                  for (final role in PlayerRole.values)
+                    DropdownMenuItem(
+                      value: role,
+                      child: Text(S.playerRoleName(role)),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _role = v),
+              ),
             ],
           ),
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(S.cancel)),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(S.cancel),
+        ),
         FilledButton(onPressed: _save, child: Text(S.save)),
       ],
     );

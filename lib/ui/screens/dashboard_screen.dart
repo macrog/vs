@@ -100,6 +100,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               PlayerStatsScreen(
                 playerId: p.id,
                 playerIds: [for (final player in players) player.id],
+                comparisonMatchIds: [for (final match in scope) if (match.isCompleted) match.id],
               ),
             ),
           ),

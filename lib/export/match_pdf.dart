@@ -255,6 +255,7 @@ Future<Uint8List> buildMatchPdf(AppStore store, VolleyMatch m, {int? setNumber})
             S.colAtt,
             S.colAE,
             S.colKPct,
+            S.colAcs,
             S.colB,
             S.colSrv,
             S.colA,
@@ -283,6 +284,7 @@ Future<Uint8List> buildMatchPdf(AppStore store, VolleyMatch m, {int? setNumber})
                   '${ps.attacks}',
                   '${ps.attackErrors}',
                   fmtPct(ps.killPct),
+                  fmtAvg(ps.attackContributionScore),
                   '${ps.blocks}',
                   '${ps.serves}',
                   '${ps.aces}',
@@ -308,7 +310,7 @@ Future<Uint8List> buildMatchPdf(AppStore store, VolleyMatch m, {int? setNumber})
           textColumns: 1,
           fontSize: 8,
           textStyleBuilder: (col, _, row) {
-            if (col != 10 || row == 0) return null;
+            if (col != 11 || row == 0) return null;
             final v = report.player(players[row - 1].id).serveEfficiencyPct;
             if (v == null || v == 0) return null;
             return pw.TextStyle(

@@ -168,6 +168,53 @@ void main() {
     expect((numberTable.rows[zeroErrorRow].cells[otherErrorColumn].child as Text).data, '0');
   });
 
+  testWidgets('player table displays and sorts by attack contribution score', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.load();
+    final team = store.addTeam(name: 'Lions');
+    final players = [for (var i = 1; i <= 6; i++) store.addPlayer(name: 'Player $i', number: i)];
+    for (final player in players) {
+      store.setTeamPlayer(team, player, member: true);
+    }
+    final match = store.startMatch(
+      team: team,
+      opponent: 'Rivals',
+      settings: const MatchSettings(pointsPerSet: 50),
+      lineup: [for (final player in players) player.id],
+      firstServer: Side.us,
+    );
+    store.recordPoint(match, PointType.attackKill, playerIds: [players[0].id]);
+    for (var i = 0; i < 10; i++) {
+      store.recordPoint(match, PointType.attackKill, playerIds: [players[1].id]);
+    }
+    for (var i = 0; i < 2; i++) {
+      store.recordAttackAttempt(match, players[1].id);
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: PlayerStatsTable(players: players, report: computeStats([match])),
+          ),
+        ),
+      ),
+    );
+
+    DataTable table() => tester.widgetList<DataTable>(find.byType(DataTable)).last;
+    final acsColumn = table().columns.indexWhere(
+      (column) => (column.label as Text).data == S.colAcs,
+    );
+    expect(acsColumn, greaterThan(0));
+    expect((table().rows[1].cells[acsColumn].child as Text).data, '2.89');
+
+    await tester.tap(find.text(S.colAcs));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.colAcs));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('#2')).dy, lessThan(tester.getTopLeft(find.text('#1')).dy));
+  });
+
   testWidgets('player table shows involvement by recorded rally participation', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final store = await AppStore.load();
