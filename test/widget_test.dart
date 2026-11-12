@@ -14,6 +14,7 @@ import 'package:volleyball_stats/ui/screens/settings_screen.dart';
 import 'package:volleyball_stats/ui/screens/setup_screen.dart';
 import 'package:volleyball_stats/ui/screens/team_screen.dart';
 import 'package:volleyball_stats/ui/store_scope.dart';
+import 'package:volleyball_stats/ui/theme.dart';
 import 'package:volleyball_stats/ui/widgets/player_skills_radar.dart';
 import 'package:volleyball_stats/ui/widgets/stats_widgets.dart';
 import 'package:volleyball_stats/voice/voice_button.dart';
@@ -226,6 +227,58 @@ void main() {
     expect(find.text('Reception average'), findsOneWidget);
     expect(find.text('2.00'), findsOneWidget);
     expect(find.text('1.00'), findsOneWidget);
+  });
+
+  testWidgets('radar player color follows each app theme', (tester) async {
+    const skills = [
+      (
+        label: 'Reception',
+        player: 2.0,
+        average: 1.0,
+        playerText: '2.00',
+        averageText: '1.00',
+      ),
+      (
+        label: 'Quality',
+        player: 2.0,
+        average: 1.0,
+        playerText: '2.00',
+        averageText: '1.00',
+      ),
+      (
+        label: 'Serve',
+        player: 2.0,
+        average: 1.0,
+        playerText: '2.00',
+        averageText: '1.00',
+      ),
+    ];
+
+    for (final kind in AppThemeKind.values) {
+      final theme = buildTheme(kind);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: const Scaffold(
+            body: PlayerSkillsRadar(
+              skills: skills,
+              playerName: 'Player A',
+              averageLabel: 'Team average',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final legendRow = find
+          .ancestor(of: find.text('Player A'), matching: find.byType(Row))
+          .first;
+      final swatch = tester.widget<Container>(
+        find.descendant(of: legendRow, matching: find.byType(Container)).first,
+      );
+      final decoration = swatch.decoration! as BoxDecoration;
+      expect(decoration.color, theme.colorScheme.primary);
+    }
   });
 
   testWidgets('away live match keeps our team and controls on the left', (
