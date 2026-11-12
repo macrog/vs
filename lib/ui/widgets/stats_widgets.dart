@@ -6,6 +6,7 @@ import '../../l10n/strings.dart';
 import '../../logic/stats.dart';
 import '../../models/team.dart';
 import '../theme.dart';
+import 'player_role_badge.dart';
 
 class SectionTitle extends StatelessWidget {
   const SectionTitle(this.title, {super.key});
@@ -348,14 +349,25 @@ class _PlayerStatsTableState extends State<PlayerStatsTable> {
               cells: [
                 DataCell(
                   SizedBox(
-                    width: 64,
+                    width: 88,
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '#${p.number}',
-                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '#${p.number}',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            if (p.role case final role?) ...[
+                              const SizedBox(width: 4),
+                              PlayerRoleBadge(role: role, compact: true),
+                            ],
+                          ],
                         ),
                         Text(
                           p.name,

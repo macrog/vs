@@ -64,6 +64,14 @@ class S {
       'Especialista defensivo/a',
     ),
   };
+  static String playerRoleAbbreviation(PlayerRole role) => switch (role) {
+    PlayerRole.setter => _t('S', 'C'),
+    PlayerRole.outsideHitter => _t('OH', 'RA'),
+    PlayerRole.oppositeHitter => _t('OP', 'O'),
+    PlayerRole.middleBlocker => _t('MB', 'CE'),
+    PlayerRole.libero => 'L',
+    PlayerRole.defensiveSpecialist => _t('DS', 'ED'),
+  };
   static String playerRoleDescription(PlayerRole role) => switch (role) {
     PlayerRole.setter => _t(
       'Offensive playmaker who delivers the second ball to attackers.',

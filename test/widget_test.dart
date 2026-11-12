@@ -135,7 +135,11 @@ void main() {
     store.setLanguage(AppLanguage.en);
     final players = [
       for (var i = 1; i <= 3; i++)
-        store.addPlayer(name: 'Player $i', number: i),
+        store.addPlayer(
+          name: 'Player $i',
+          number: i,
+          role: i == 2 ? PlayerRole.setter : null,
+        ),
     ];
 
     await tester.pumpWidget(
@@ -154,14 +158,17 @@ void main() {
     expect(find.text('#2 Player 2'), findsNWidgets(2));
     expect(find.text(S.skillComparison), findsOneWidget);
     expect(find.text(S.teamAverage), findsOneWidget);
+    expect(find.text(S.playerRoleName(PlayerRole.setter)), findsOneWidget);
     expect(find.byType(PlayerSkillsRadar), findsWidgets);
     expect(find.byType(StatGrid), findsNothing);
     await tester.drag(find.byType(PageView), const Offset(-500, 0));
     await tester.pumpAndSettle();
     expect(find.text('#3 Player 3'), findsNWidgets(2));
+    expect(find.text(S.playerRoleName(PlayerRole.setter)), findsNothing);
     await tester.drag(find.byType(PageView), const Offset(500, 0));
     await tester.pumpAndSettle();
     expect(find.text('#2 Player 2'), findsNWidgets(2));
+    expect(find.text(S.playerRoleName(PlayerRole.setter)), findsOneWidget);
   });
 
   testWidgets('tapping a radar point shows player and team values', (

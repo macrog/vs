@@ -128,6 +128,51 @@ Color sideColor(BuildContext context, Side? side) => StatColors.of(context).side
 
 Color ratingColor(BuildContext context, int rating) => StatColors.of(context).rating(rating);
 
+@immutable
+class PlayerRolePalette extends ThemeExtension<PlayerRolePalette> {
+  const PlayerRolePalette(this.colors);
+
+  static const classic = PlayerRolePalette([
+    Color(0xFF1E4FD8),
+    Color(0xFF00695C),
+    Color(0xFF6A1B9A),
+    Color(0xFFC62828),
+    Color(0xFF2E7D32),
+    Color(0xFF37474F),
+  ]);
+  static const soft = PlayerRolePalette([
+    Color(0xFFD7E3FC),
+    Color(0xFFB2DFDB),
+    Color(0xFFE1BEE7),
+    Color(0xFFFFCC80),
+    Color(0xFFC5E1A5),
+    Color(0xFFCFD8DC),
+  ]);
+  static const highContrast = PlayerRolePalette([
+    _black,
+    Color(0xFF283593),
+    Color(0xFFA30000),
+    Color(0xFF8F3A00),
+    Color(0xFF1B5E20),
+    _signalYellow,
+  ]);
+
+  final List<Color> colors;
+
+  Color color(PlayerRole role) => colors[role.index];
+
+  @override
+  PlayerRolePalette copyWith({List<Color>? colors}) => PlayerRolePalette(colors ?? this.colors);
+
+  @override
+  PlayerRolePalette lerp(PlayerRolePalette? other, double t) {
+    if (other == null) return this;
+    return PlayerRolePalette([
+      for (var i = 0; i < colors.length; i++) Color.lerp(colors[i], other.colors[i], t)!,
+    ]);
+  }
+}
+
 const _softScheme = ColorScheme(
   brightness: Brightness.light,
   primary: Color(0xFF9E9E9E),
@@ -221,7 +266,7 @@ ThemeData _highContrastTheme() {
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: _white,
-    extensions: const [StatColors.highContrast],
+    extensions: const [StatColors.highContrast, PlayerRolePalette.highContrast],
     appBarTheme: const AppBarTheme(
       backgroundColor: _black,
       foregroundColor: _white,
@@ -303,6 +348,7 @@ ThemeData _softTheme() {
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
+    extensions: const [PlayerRolePalette.soft],
     appBarTheme: AppBarTheme(
       backgroundColor: scheme.surfaceContainer,
       foregroundColor: scheme.onSurface,
@@ -341,6 +387,7 @@ ThemeData _classicTheme() {
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
+    extensions: const [PlayerRolePalette.classic],
     appBarTheme: const AppBarTheme(
       backgroundColor: brandNavy,
       foregroundColor: Colors.white,

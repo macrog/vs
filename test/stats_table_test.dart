@@ -9,6 +9,7 @@ import 'package:volleyball_stats/models/enums.dart';
 import 'package:volleyball_stats/models/match.dart';
 import 'package:volleyball_stats/models/match_event.dart';
 import 'package:volleyball_stats/models/team.dart';
+import 'package:volleyball_stats/ui/theme.dart';
 import 'package:volleyball_stats/ui/widgets/set_analysis.dart';
 import 'package:volleyball_stats/ui/widgets/stats_widgets.dart';
 
@@ -25,8 +26,8 @@ void main() {
       ..devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final players = [
-      Player(id: 'a', name: 'Ana', number: 7),
-      Player(id: 'b', name: 'Eva', number: 12),
+      Player(id: 'a', name: 'Ana', number: 7, role: PlayerRole.setter),
+      Player(id: 'b', name: 'Eva', number: 12, role: PlayerRole.libero),
     ];
     await tester.pumpWidget(
       MaterialApp(
@@ -42,8 +43,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('#7').hitTestable(), findsOneWidget);
+    expect(find.text(S.playerRoleAbbreviation(PlayerRole.setter)).hitTestable(), findsOneWidget);
+    expect(find.text(S.playerRoleAbbreviation(PlayerRole.libero)).hitTestable(), findsOneWidget);
     expect(find.text('Eva').hitTestable(), findsOneWidget);
     expect(find.text(S.colInv).hitTestable(), findsOneWidget);
+  });
+
+  test('role palettes use distinct colors in every app theme', () {
+    for (final kind in AppThemeKind.values) {
+      final palette = buildTheme(kind).extension<PlayerRolePalette>()!;
+      expect(PlayerRole.values.map(palette.color).toSet(), hasLength(PlayerRole.values.length));
+    }
   });
 
   testWidgets('tapping a header sorts ascending, tapping again sorts descending', (tester) async {
