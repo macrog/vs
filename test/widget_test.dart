@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:volleyball_stats/data/app_store.dart';
 import 'package:volleyball_stats/l10n/strings.dart';
+import 'package:volleyball_stats/logic/stats.dart';
 import 'package:volleyball_stats/main.dart';
 import 'package:volleyball_stats/models/enums.dart';
 import 'package:volleyball_stats/models/match.dart';
@@ -279,6 +280,68 @@ void main() {
       final decoration = swatch.decoration! as BoxDecoration;
       expect(decoration.color, theme.colorScheme.primary);
     }
+  });
+
+  testWidgets('free points use totals and aligned error breakdowns', (
+    tester,
+  ) async {
+    final team = TeamStats()
+      ..serviceErrors = 2
+      ..attackErrors = 3
+      ..receptionErrors = 1
+      ..otherErrors = 4
+      ..oppServiceErrors = 2
+      ..oppAttackErrors = 3
+      ..oppOtherErrors = 1;
+
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: FreePointsSections(team))),
+    );
+
+    expect(find.byType(Card), findsNWidgets(2));
+    expect(find.text(S.pointsGivenTitle), findsOneWidget);
+    expect(find.text(S.pointsReceivedTitle), findsOneWidget);
+    expect(find.text(S.totalFreePoints), findsNWidgets(2));
+    expect(find.text('10'), findsOneWidget);
+    expect(find.text('6'), findsOneWidget);
+
+    final givenCard = find.ancestor(
+      of: find.text(S.pointsGivenTitle),
+      matching: find.byType(Card),
+    );
+    expect(
+      find.descendant(of: givenCard, matching: find.text('2')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: givenCard, matching: find.text('3')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: givenCard, matching: find.text('1')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: givenCard, matching: find.text('4')),
+      findsOneWidget,
+    );
+
+    final receivedCard = find.ancestor(
+      of: find.text(S.pointsReceivedTitle),
+      matching: find.byType(Card),
+    );
+    expect(
+      find.descendant(of: receivedCard, matching: find.text('2')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: receivedCard, matching: find.text('3')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: receivedCard, matching: find.text('1')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('away live match keeps our team and controls on the left', (
