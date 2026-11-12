@@ -6,6 +6,7 @@ import '../../l10n/strings.dart';
 import '../../logic/stats.dart';
 import '../../models/team.dart';
 import '../theme.dart';
+import 'player_role_badge.dart';
 
 class SectionTitle extends StatelessWidget {
   const SectionTitle(this.title, {super.key});
@@ -99,26 +100,97 @@ class FreePointsSections extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = team;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionTitle(S.pointsGivenTitle),
-        StatGrid([
-          (S.totalFreePoints, '${t.pointsGiven}'),
-          (S.serviceErrors, '${t.serviceErrors}'),
-          (S.attackErrors, '${t.attackErrors}'),
-          (S.receptionErrors, '${t.receptionErrors}'),
-          (S.otherErrors, '${t.otherErrors}'),
-        ]),
-        SectionTitle(S.pointsReceivedTitle),
-        StatGrid([
-          (S.totalFreePoints, '${t.pointsReceived}'),
-          (S.serviceErrors, '${t.oppServiceErrors}'),
-          (S.attackErrors, '${t.oppAttackErrors}'),
-          (S.otherErrors, '${t.oppOtherErrors}'),
-        ]),
+        const SizedBox(height: 20),
+        _FreePointsCard(
+          title: S.pointsGivenTitle,
+          total: team.pointsGiven,
+          color: StatColors.of(context).them,
+          rows: [
+            (S.serviceErrors, team.serviceErrors),
+            (S.attackErrors, team.attackErrors),
+            (S.receptionErrors, team.receptionErrors),
+            (S.otherErrors, team.otherErrors),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _FreePointsCard(
+          title: S.pointsReceivedTitle,
+          total: team.pointsReceived,
+          color: StatColors.of(context).us,
+          rows: [
+            (S.serviceErrors, team.oppServiceErrors),
+            (S.attackErrors, team.oppAttackErrors),
+            (S.otherErrors, team.oppOtherErrors),
+          ],
+        ),
       ],
+    );
+  }
+}
+
+class _FreePointsCard extends StatelessWidget {
+  const _FreePointsCard({
+    required this.title,
+    required this.total,
+    required this.color,
+    required this.rows,
+  });
+
+  final String title;
+  final int total;
+  final Color color;
+  final List<(String, int)> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final dividerColor = Theme.of(context).colorScheme.outlineVariant;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(S.totalFreePoints, style: text.bodyMedium),
+                Text(
+                  '$total',
+                  style: text.headlineSmall?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            Divider(height: 16, color: dividerColor),
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: dividerColor),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(child: Text(rows[i].$1, style: text.bodyMedium)),
+                    const SizedBox(width: 16),
+                    Text(
+                      '${rows[i].$2}',
+                      style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -277,14 +349,25 @@ class _PlayerStatsTableState extends State<PlayerStatsTable> {
               cells: [
                 DataCell(
                   SizedBox(
-                    width: 64,
+                    width: 88,
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '#${p.number}',
-                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '#${p.number}',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            if (p.role case final role?) ...[
+                              const SizedBox(width: 4),
+                              PlayerRoleBadge(role: role, compact: true),
+                            ],
+                          ],
                         ),
                         Text(
                           p.name,

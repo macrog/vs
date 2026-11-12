@@ -4,6 +4,7 @@ import '../../l10n/strings.dart';
 import '../../logic/stats.dart';
 import '../store_scope.dart';
 import '../theme.dart';
+import '../widgets/player_role_badge.dart';
 import '../widgets/player_skills_radar.dart';
 import '../widgets/stats_widgets.dart';
 import 'match_summary_screen.dart';
@@ -157,6 +158,13 @@ class _PlayerStatsPage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (player.role case final role?) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: PlayerRoleBadge(role: role),
+          ),
+          const SizedBox(height: 8),
+        ],
         SectionTitle(S.skillComparison),
         PlayerSkillsRadar(skills: skills, playerName: player.label, averageLabel: S.teamAverage),
         SectionTitle(S.allCompletedMatches),

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:volleyball_stats/data/app_store.dart';
 import 'package:volleyball_stats/l10n/strings.dart';
+import 'package:volleyball_stats/logic/stats.dart';
 import 'package:volleyball_stats/main.dart';
 import 'package:volleyball_stats/models/enums.dart';
 import 'package:volleyball_stats/models/match.dart';
@@ -14,6 +15,7 @@ import 'package:volleyball_stats/ui/screens/settings_screen.dart';
 import 'package:volleyball_stats/ui/screens/setup_screen.dart';
 import 'package:volleyball_stats/ui/screens/team_screen.dart';
 import 'package:volleyball_stats/ui/store_scope.dart';
+import 'package:volleyball_stats/ui/theme.dart';
 import 'package:volleyball_stats/ui/widgets/player_skills_radar.dart';
 import 'package:volleyball_stats/ui/widgets/stats_widgets.dart';
 import 'package:volleyball_stats/voice/voice_button.dart';
@@ -133,7 +135,11 @@ void main() {
     store.setLanguage(AppLanguage.en);
     final players = [
       for (var i = 1; i <= 3; i++)
-        store.addPlayer(name: 'Player $i', number: i),
+        store.addPlayer(
+          name: 'Player $i',
+          number: i,
+          role: i == 2 ? PlayerRole.setter : null,
+        ),
     ];
 
     await tester.pumpWidget(
@@ -152,14 +158,17 @@ void main() {
     expect(find.text('#2 Player 2'), findsNWidgets(2));
     expect(find.text(S.skillComparison), findsOneWidget);
     expect(find.text(S.teamAverage), findsOneWidget);
+    expect(find.text(S.playerRoleName(PlayerRole.setter)), findsOneWidget);
     expect(find.byType(PlayerSkillsRadar), findsWidgets);
     expect(find.byType(StatGrid), findsNothing);
     await tester.drag(find.byType(PageView), const Offset(-500, 0));
     await tester.pumpAndSettle();
     expect(find.text('#3 Player 3'), findsNWidgets(2));
+    expect(find.text(S.playerRoleName(PlayerRole.setter)), findsNothing);
     await tester.drag(find.byType(PageView), const Offset(500, 0));
     await tester.pumpAndSettle();
     expect(find.text('#2 Player 2'), findsNWidgets(2));
+    expect(find.text(S.playerRoleName(PlayerRole.setter)), findsOneWidget);
   });
 
   testWidgets('tapping a radar point shows player and team values', (
@@ -226,6 +235,120 @@ void main() {
     expect(find.text('Reception average'), findsOneWidget);
     expect(find.text('2.00'), findsOneWidget);
     expect(find.text('1.00'), findsOneWidget);
+  });
+
+  testWidgets('radar player color follows each app theme', (tester) async {
+    const skills = [
+      (
+        label: 'Reception',
+        player: 2.0,
+        average: 1.0,
+        playerText: '2.00',
+        averageText: '1.00',
+      ),
+      (
+        label: 'Quality',
+        player: 2.0,
+        average: 1.0,
+        playerText: '2.00',
+        averageText: '1.00',
+      ),
+      (
+        label: 'Serve',
+        player: 2.0,
+        average: 1.0,
+        playerText: '2.00',
+        averageText: '1.00',
+      ),
+    ];
+
+    for (final kind in AppThemeKind.values) {
+      final theme = buildTheme(kind);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: const Scaffold(
+            body: PlayerSkillsRadar(
+              skills: skills,
+              playerName: 'Player A',
+              averageLabel: 'Team average',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final legendRow = find
+          .ancestor(of: find.text('Player A'), matching: find.byType(Row))
+          .first;
+      final swatch = tester.widget<Container>(
+        find.descendant(of: legendRow, matching: find.byType(Container)).first,
+      );
+      final decoration = swatch.decoration! as BoxDecoration;
+      expect(decoration.color, theme.colorScheme.primary);
+    }
+  });
+
+  testWidgets('free points use totals and aligned error breakdowns', (
+    tester,
+  ) async {
+    final team = TeamStats()
+      ..serviceErrors = 2
+      ..attackErrors = 3
+      ..receptionErrors = 1
+      ..otherErrors = 4
+      ..oppServiceErrors = 2
+      ..oppAttackErrors = 3
+      ..oppOtherErrors = 1;
+
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: FreePointsSections(team))),
+    );
+
+    expect(find.byType(Card), findsNWidgets(2));
+    expect(find.text(S.pointsGivenTitle), findsOneWidget);
+    expect(find.text(S.pointsReceivedTitle), findsOneWidget);
+    expect(find.text(S.totalFreePoints), findsNWidgets(2));
+    expect(find.text('10'), findsOneWidget);
+    expect(find.text('6'), findsOneWidget);
+
+    final givenCard = find.ancestor(
+      of: find.text(S.pointsGivenTitle),
+      matching: find.byType(Card),
+    );
+    expect(
+      find.descendant(of: givenCard, matching: find.text('2')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: givenCard, matching: find.text('3')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: givenCard, matching: find.text('1')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: givenCard, matching: find.text('4')),
+      findsOneWidget,
+    );
+
+    final receivedCard = find.ancestor(
+      of: find.text(S.pointsReceivedTitle),
+      matching: find.byType(Card),
+    );
+    expect(
+      find.descendant(of: receivedCard, matching: find.text('2')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: receivedCard, matching: find.text('3')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: receivedCard, matching: find.text('1')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('away live match keeps our team and controls on the left', (

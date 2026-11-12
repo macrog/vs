@@ -61,7 +61,7 @@ class _PlayerSkillsRadarState extends State<PlayerSkillsRadar> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const playerColor = Color(0xFF00A83B);
+    final playerColor = theme.colorScheme.primary;
     final averageColor = theme.colorScheme.onSurface.withValues(alpha: 0.22);
     final selected = _selectedSkill;
     return Column(
