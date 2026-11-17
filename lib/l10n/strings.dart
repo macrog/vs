@@ -165,6 +165,9 @@ class S {
     'No teams yet. Create a team and pick its players.',
     'Aún no hay equipos. Crea un equipo y elige sus jugadores.',
   );
+  static String get teamsSubtitle =>
+      _t('Manage your teams and rosters', 'Gestiona tus equipos y plantillas');
+  static String teamCount(int n) => _t('$n teams', '$n equipos');
   static String teamPlayersCount(int n) => _t('$n players', '$n jugadores');
   static String get teamPlayers =>
       _t('Players in this team', 'Jugadores del equipo');

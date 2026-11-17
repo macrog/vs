@@ -5,6 +5,7 @@ import '../../l10n/strings.dart';
 import '../../models/enums.dart';
 import '../../models/team.dart';
 import '../store_scope.dart';
+import '../theme.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/player_role_badge.dart';
 import '../widgets/tab_page_heading.dart';
@@ -384,7 +385,7 @@ class _TeamSelector extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.circle, size: 9, color: theme.colorScheme.secondary),
+          Icon(Icons.circle, size: 9, color: StatColors.of(context).us),
           const SizedBox(width: 8),
           Flexible(
             child: Text(

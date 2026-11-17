@@ -16,6 +16,7 @@ import 'package:volleyball_stats/ui/screens/player_stats_screen.dart';
 import 'package:volleyball_stats/ui/screens/settings_screen.dart';
 import 'package:volleyball_stats/ui/screens/setup_screen.dart';
 import 'package:volleyball_stats/ui/screens/team_screen.dart';
+import 'package:volleyball_stats/ui/screens/teams_screen.dart';
 import 'package:volleyball_stats/ui/store_scope.dart';
 import 'package:volleyball_stats/ui/theme.dart';
 import 'package:volleyball_stats/ui/widgets/player_skills_radar.dart';
@@ -128,7 +129,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text(S.currentForm), findsNWidgets(2));
+      expect(find.text(S.currentForm.toUpperCase()), findsOneWidget);
       expect(find.text(S.teamStats), findsOneWidget);
       expect(find.text(S.errorComparison), findsOneWidget);
       expect(find.text(S.ourErrors), findsOneWidget);
@@ -143,6 +144,32 @@ void main() {
     await tester.tap(legendTitle);
     await tester.pumpAndSettle();
     expect(find.textContaining(S.statsLegend.first.$2), findsOneWidget);
+  });
+
+  testWidgets('teams screen matches each app theme', (tester) async {
+    tester.view
+      ..physicalSize = const Size(360, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.load();
+    store.setLanguage(AppLanguage.en);
+    store.addTeam(name: 'Team One');
+
+    for (final theme in AppThemeKind.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(theme),
+          home: StoreScope(store: store, child: const TeamsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(S.navTeams), findsOneWidget);
+      expect(find.text('Team One'), findsOneWidget);
+      expect(find.text(S.teamPlayersCount(0)), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('match history shows compact cards and venue menu', (
