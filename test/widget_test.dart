@@ -978,4 +978,31 @@ void main() {
     expect(voice.onChanged, isNull);
     expect(find.text('Allow online voice recognition'), findsNothing);
   });
+
+  testWidgets('settings lists the configured Premium benefits', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.load();
+    store.setLanguage(AppLanguage.en);
+
+    await tester.pumpWidget(VolleyStatsApp(store: store));
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text(
+        S.premiumTeams(AppStore.freeTeams, AppStore.freePlayersPerTeam),
+      ),
+      200,
+      scrollable: _listOf(SettingsScreen),
+    );
+
+    if (voiceSupported) expect(find.text(S.premiumVoice), findsOneWidget);
+    expect(find.text(S.premiumProgress), findsOneWidget);
+    expect(
+      find.text(
+        S.premiumTeams(AppStore.freeTeams, AppStore.freePlayersPerTeam),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -1142,6 +1142,33 @@ class S {
   );
   static String get premiumActive => _t('Active', 'Activo');
   static String get premiumInactive => _t('Not active', 'No activo');
+  static String premiumBuy(String price) =>
+      _t('Get Premium · $price', 'Obtener Premium · $price');
+  static String get premiumLoadingPrice =>
+      _t('Loading price…', 'Cargando precio…');
+  static String get premiumPriceUnavailable =>
+      _t('Price unavailable', 'Precio no disponible');
+  static String get premiumStoreUnavailable => _t(
+    'Google Play billing is unavailable. Try again later.',
+    'La facturación de Google Play no está disponible. Inténtalo más tarde.',
+  );
+  static String get premiumProductUnavailable => _t(
+    'Premium is not available in Google Play yet. Try again later.',
+    'Premium aún no está disponible en Google Play. Inténtalo más tarde.',
+  );
+  static String get premiumPurchaseNotStarted => _t(
+    'Google Play could not start the purchase. Please try again.',
+    'Google Play no pudo iniciar la compra. Inténtalo de nuevo.',
+  );
+  static String get premiumPurchaseFailed => _t(
+    'The purchase failed. Please try again.',
+    'La compra ha fallado. Inténtalo de nuevo.',
+  );
+  static String get premiumPurchasePending => _t(
+    'Purchase pending. Premium will activate when Google Play confirms it.',
+    'Compra pendiente. Premium se activará cuando Google Play la confirme.',
+  );
+  static String get premiumRetry => _t('Retry', 'Reintentar');
   static String get premiumTestBuild => _t(
     'Test build: Premium is always on.',
     'Versión de prueba: Premium siempre está activo.',

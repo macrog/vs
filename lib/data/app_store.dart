@@ -53,6 +53,16 @@ class AppStore extends ChangeNotifier {
   /// Bought or granted premium; users can't switch it on in the app.
   bool get premium => _entitlements.has(PaidFeature.premium);
 
+  bool get premiumPurchaseSupported => _entitlements.purchaseSupported;
+  bool get loadingPremiumProduct => _entitlements.loadingProduct;
+  bool get premiumPurchasePending => _entitlements.purchasePending;
+  bool get canBuyPremium => _entitlements.canBuyPremium;
+  String? get premiumPrice => _entitlements.premiumPrice;
+  PremiumPurchaseIssue? get premiumPurchaseIssue => _entitlements.purchaseIssue;
+  Future<void> buyPremium() => _entitlements.buyPremium();
+  Future<void> retryPremiumProductLookup() =>
+      _entitlements.retryProductLookup();
+
   static const freeTeams = 2;
   static const freePlayersPerTeam = 14;
 
