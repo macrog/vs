@@ -55,6 +55,52 @@ void main() {
     expect(find.text('1.40'), findsOneWidget);
   });
 
+  testWidgets('attack and service breakdowns show shares and totals', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(360, 1000)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final team = TeamStats()
+      ..kills = 4
+      ..attackErrors = 2
+      ..attackAttempts = 4
+      ..serves = 10
+      ..aces = 2
+      ..serviceErrors = 1;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              AttackQualityBreakdownCard(team),
+              const SizedBox(height: 8),
+              ServiceBreakdownCard(team),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(S.attackQualityBreakdown), findsOneWidget);
+    expect(find.text(S.serviceBreakdown), findsOneWidget);
+    expect(find.text('10 ${S.attacks}'), findsOneWidget);
+    expect(find.text('10 ${S.serves}'), findsOneWidget);
+    expect(find.text('40.0%'), findsNWidgets(2));
+    expect(find.text('20.0%'), findsNWidgets(2));
+    expect(find.text('10.0%'), findsOneWidget);
+    expect(find.text('70.0%'), findsOneWidget);
+    expect(find.text('(4)'), findsNWidgets(2));
+    expect(find.text('(2)'), findsNWidgets(2));
+    expect(find.text('(1)'), findsOneWidget);
+    expect(find.text('(7)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('attack rate is shown as a badge on attack kills', (
     tester,
   ) async {
@@ -130,16 +176,28 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(S.currentForm.toUpperCase()), findsOneWidget);
-      expect(find.text(S.teamStats), findsOneWidget);
+      expect(find.text(S.teamStats), findsNothing);
       expect(find.text(S.errorComparison), findsOneWidget);
       expect(find.text(S.ourErrors), findsOneWidget);
       expect(find.text(S.theirErrors), findsOneWidget);
       expect(find.text(S.pointsGivenTitle), findsNothing);
       expect(find.text(S.pointsReceivedTitle), findsNothing);
       expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(
+        find.text(S.bestPlayers),
+        300,
+        scrollable: _listOf(DashboardScreen),
+      );
+      expect(find.text(S.bestPlayers), findsOneWidget);
+      expect(find.text(S.mvp), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.drag(_listOf(DashboardScreen), const Offset(0, 5000));
+      await tester.pumpAndSettle();
     }
 
     final legendTitle = find.text(S.statsLegendTitle);
+    await tester.ensureVisible(legendTitle);
+    await tester.pumpAndSettle();
     expect(find.text(S.statsLegend.first.$2), findsNothing);
     await tester.tap(legendTitle);
     await tester.pumpAndSettle();

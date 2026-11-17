@@ -147,7 +147,6 @@ class ReceptionBreakdownCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final colors = StatColors.of(context);
     final errorPct = reception.total == 0
         ? null
@@ -179,6 +178,106 @@ class ReceptionBreakdownCard extends StatelessWidget {
       ),
     ];
 
+    return _QualityBreakdownCard(
+      title: S.receptionQualityBreakdown,
+      totalLabel: '${reception.total} ${S.totalFreePoints}',
+      metrics: metrics,
+    );
+  }
+}
+
+class AttackQualityBreakdownCard extends StatelessWidget {
+  const AttackQualityBreakdownCard(this.team, {super.key});
+
+  final TeamStats team;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = StatColors.of(context);
+    final total = team.attacks;
+    return _QualityBreakdownCard(
+      title: S.attackQualityBreakdown,
+      totalLabel: '$total ${S.attacks}',
+      metrics: [
+        (
+          S.kills,
+          _percentageOf(team.kills, total),
+          '(${team.kills})',
+          colors.us,
+        ),
+        (
+          S.attackErrors,
+          _percentageOf(team.attackErrors, total),
+          '(${team.attackErrors})',
+          colors.them,
+        ),
+        (
+          S.inPlay,
+          _percentageOf(team.attackAttempts, total),
+          '(${team.attackAttempts})',
+          colors.attack,
+        ),
+      ],
+    );
+  }
+}
+
+class ServiceBreakdownCard extends StatelessWidget {
+  const ServiceBreakdownCard(this.team, {super.key});
+
+  final TeamStats team;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = StatColors.of(context);
+    final inPlay = team.serves - team.aces - team.serviceErrors;
+    return _QualityBreakdownCard(
+      title: S.serviceBreakdown,
+      totalLabel: '${team.serves} ${S.serves}',
+      metrics: [
+        (
+          S.aces,
+          _percentageOf(team.aces, team.serves),
+          '(${team.aces})',
+          colors.us,
+        ),
+        (
+          S.serviceErrors,
+          _percentageOf(team.serviceErrors, team.serves),
+          '(${team.serviceErrors})',
+          colors.them,
+        ),
+        (
+          S.inPlay,
+          _percentageOf(inPlay, team.serves),
+          '($inPlay)',
+          colors.attack,
+        ),
+      ],
+    );
+  }
+}
+
+String _percentageOf(int value, int total) =>
+    fmtPct(total == 0 ? null : value * 100 / total);
+
+typedef _BreakdownMetric = (String, String, String, Color);
+
+class _QualityBreakdownCard extends StatelessWidget {
+  const _QualityBreakdownCard({
+    required this.title,
+    required this.totalLabel,
+    required this.metrics,
+  });
+
+  final String title;
+  final String totalLabel;
+  final List<_BreakdownMetric> metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -199,7 +298,7 @@ class ReceptionBreakdownCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    S.receptionQualityBreakdown,
+                    title,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -207,7 +306,7 @@ class ReceptionBreakdownCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Chip(
-                  label: Text('${reception.total} ${S.totalFreePoints}'),
+                  label: Text(totalLabel),
                   visualDensity: VisualDensity.compact,
                 ),
               ],
@@ -215,7 +314,9 @@ class ReceptionBreakdownCard extends StatelessWidget {
             const SizedBox(height: 12),
             LayoutBuilder(
               builder: (context, constraints) {
-                final columns = constraints.maxWidth >= 420 ? 4 : 2;
+                final columns = constraints.maxWidth >= 420
+                    ? min(metrics.length, 4)
+                    : 2;
                 final width =
                     (constraints.maxWidth - (columns - 1) * 8) / columns;
                 return Wrap(

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/strings.dart';
 import '../../logic/match_engine.dart';
+import '../../logic/player_awards.dart';
 import '../../logic/stats.dart';
 import '../../models/enums.dart';
 import '../../models/match.dart';
+import '../../models/team.dart';
 import '../store_scope.dart';
 import '../theme.dart';
 import '../widgets/stats_widgets.dart';
@@ -144,19 +146,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(S.needTeam),
                 ),
-              _DashboardSectionHeading(
-                title: S.teamStats,
-                icon: Icons.query_stats_outlined,
-              ),
-              StatGrid(
-                teamStatItems(
-                  report.team,
-                  includeMatches: selected == null,
-                  includeReception: false,
-                  includeKillPct: false,
-                ),
-                badges: {S.kills: fmtPct(report.team.killPct)},
-              ),
+              const SizedBox(height: 8),
+              AttackQualityBreakdownCard(report.team),
+              const SizedBox(height: 8),
+              ServiceBreakdownCard(report.team),
               const SizedBox(height: 8),
               ReceptionBreakdownCard(report.team.reception),
               _DashboardSectionHeading(
@@ -187,6 +180,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
               ),
+              _BestPlayersSection(players: players, report: report),
             ],
           ),
         ),
@@ -262,6 +256,317 @@ class _DashboardCountBadge extends StatelessWidget {
           color: color,
           fontWeight: FontWeight.w700,
         ),
+      ),
+    );
+  }
+}
+
+class _BestPlayersSection extends StatelessWidget {
+  const _BestPlayersSection({required this.players, required this.report});
+
+  final List<Player> players;
+  final StatsReport report;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final colors = StatColors.of(context);
+    final leaders = calculatePlayerAwardLeaders(
+      players: players,
+      statsFor: (player) => report.player(player.id),
+      totalRallies: report.team.totalRallies,
+    );
+
+    String? valueFor(
+      List<Player> winners,
+      String Function(PlayerStats) format,
+    ) => winners.isEmpty ? null : format(report.player(winners.first.id));
+
+    final awards = [
+      _BestPlayerAwardData(
+        label: S.mostPoints,
+        icon: Icons.stars_rounded,
+        color: colors.us,
+        leaders: leaders.mostPoints,
+        value: valueFor(
+          leaders.mostPoints,
+          (stats) => '${stats.points} ${S.colPts}',
+        ),
+      ),
+      _BestPlayerAwardData(
+        label: S.bestAttacker,
+        icon: Icons.sports_volleyball,
+        color: colors.attack,
+        leaders: leaders.bestAttacker,
+        value: valueFor(
+          leaders.bestAttacker,
+          (stats) => '${fmtAvg(stats.attackContributionScore)} ${S.colAcs}',
+        ),
+      ),
+      _BestPlayerAwardData(
+        label: S.bestBlock,
+        icon: Icons.block,
+        color: colors.them,
+        leaders: leaders.bestBlock,
+        value: valueFor(
+          leaders.bestBlock,
+          (stats) => '${stats.blocks} ${S.colB}',
+        ),
+      ),
+      _BestPlayerAwardData(
+        label: S.bestService,
+        icon: Icons.flash_on,
+        color: colors.neutral,
+        leaders: leaders.bestService,
+        value: valueFor(
+          leaders.bestService,
+          (stats) => '${fmtPct(stats.serveEfficiencyPct)} ${S.colEff}',
+        ),
+      ),
+      _BestPlayerAwardData(
+        label: S.bestReceiver,
+        icon: Icons.pan_tool_outlined,
+        color: scheme.primary,
+        leaders: leaders.bestReceiver,
+        value: valueFor(
+          leaders.bestReceiver,
+          (stats) => '${fmtAvg(stats.reception.contributionScore)} ${S.colRcs}',
+        ),
+      ),
+      _BestPlayerAwardData(
+        label: S.mostInvolved,
+        icon: Icons.groups_2_outlined,
+        color: colors.us,
+        leaders: leaders.mostInvolved,
+        value: valueFor(
+          leaders.mostInvolved,
+          (stats) =>
+              '${fmtPct(stats.involvementPct(report.team.totalRallies))} ${S.colInv}',
+        ),
+      ),
+    ];
+    final mvp = leaders.mvp;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _DashboardSectionHeading(
+          title: S.bestPlayers,
+          icon: Icons.emoji_events_outlined,
+        ),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = constraints.maxWidth >= 520 ? 3 : 2;
+                    final width =
+                        (constraints.maxWidth - (columns - 1) * 8) / columns;
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final award in awards)
+                          SizedBox(
+                            width: width,
+                            child: _BestPlayerTile(award: award),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+                if (mvp != null) ...[
+                  const SizedBox(height: 12),
+                  Divider(height: 1, color: scheme.outlineVariant),
+                  const SizedBox(height: 12),
+                  _MvpBanner(player: mvp),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BestPlayerAwardData {
+  const _BestPlayerAwardData({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.leaders,
+    required this.value,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final List<Player> leaders;
+  final String? value;
+}
+
+class _BestPlayerTile extends StatelessWidget {
+  const _BestPlayerTile({required this.award});
+
+  final _BestPlayerAwardData award;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(award.icon, size: 17, color: award.color),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  award.label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (award.leaders.length > 1)
+                Text(
+                  S.tied,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: award.color,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (award.leaders.isEmpty)
+            Text(
+              S.dash,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            )
+          else
+            for (final player in award.leaders)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 23,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: award.color.withAlpha(20),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: award.color.withAlpha(60)),
+                      ),
+                      child: Text(
+                        '#${player.number}',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: award.color,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        player.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          if (award.value case final value?)
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                value,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MvpBanner extends StatelessWidget {
+  const _MvpBanner({required this.player});
+
+  final Player player;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.emoji_events_rounded,
+            color: scheme.onPrimaryContainer,
+            size: 26,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  S.mvp,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onPrimaryContainer,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                Text(
+                  '#${player.number} ${player.name}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: scheme.onPrimaryContainer,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Icon(Icons.verified_rounded, color: scheme.onPrimaryContainer),
+        ],
       ),
     );
   }

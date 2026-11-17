@@ -23,23 +23,6 @@ void main() {
     );
   });
 
-  test('dashboard team stat tiles can group reception metrics separately', () {
-    final items = teamStatItems(
-      TeamStats(),
-      includeReception: false,
-      includeKillPct: false,
-    );
-    final labels = items.map((item) => item.$1);
-
-    expect(labels, isNot(contains(S.receptions)));
-    expect(labels, isNot(contains(S.positivePct)));
-    expect(labels, isNot(contains(S.perfectPct)));
-    expect(labels, isNot(contains(S.avgRating)));
-    expect(labels, isNot(contains(S.qualityPct)));
-    expect(labels, isNot(contains(S.receptionErrors)));
-    expect(labels, isNot(contains(S.killPct)));
-  });
-
   testWidgets('player column stays visible while the stats scroll sideways', (
     tester,
   ) async {

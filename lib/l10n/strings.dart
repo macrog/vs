@@ -837,6 +837,20 @@ class S {
   static String get pointsWL => _t('Points W–L', 'Puntos G–P');
   static String get errorComparison =>
       _t('Our errors vs their errors', 'Nuestros errores vs los suyos');
+  static String get attackQualityBreakdown =>
+      _t('Attack quality breakdown', 'Desglose de calidad de ataque');
+  static String get serviceBreakdown =>
+      _t('Service breakdown', 'Desglose de saque');
+  static String get inPlay => _t('In play', 'En juego');
+  static String get bestPlayers => _t('Best players', 'Mejores jugadores');
+  static String get mostPoints => _t('Most points', 'Más puntos');
+  static String get bestAttacker => _t('Best attacker', 'Mejor atacante');
+  static String get bestBlock => _t('Best block', 'Mejor bloqueo');
+  static String get bestService => _t('Best service', 'Mejor saque');
+  static String get bestReceiver => _t('Best receiver', 'Mejor receptor/a');
+  static String get mostInvolved => _t('Most involved', 'Mayor participación');
+  static String get mvp => 'MVP';
+  static String get tied => _t('Tied', 'Empate');
   static String netDifferential(String difference) =>
       _t('$difference net differential', 'Diferencia neta: $difference');
   static String get ourErrors => _t('Our errors', 'Nuestros errores');
