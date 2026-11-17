@@ -119,8 +119,9 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
     );
     if (result == null || !mounted) return false;
     final m = _match;
-    if (!_store.canRecordRally(m) || !_store.stateOf(m).canRecordReception)
+    if (!_store.canRecordRally(m) || !_store.stateOf(m).canRecordReception) {
       return false;
+    }
     _store.recordReception(m, result.playerId, result.rating);
     return true;
   }
@@ -165,8 +166,9 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
     if (picked == null ||
         picked.isEmpty ||
         !mounted ||
-        !_store.canRecordRally(m))
+        !_store.canRecordRally(m)) {
       return false;
+    }
     _store.recordAttackAttempt(m, picked.first);
     return true;
   }
@@ -505,8 +507,9 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
             : VoiceOutcome.failed(o.message),
       );
     }
-    if (outcomes.isEmpty)
+    if (outcomes.isEmpty) {
       outcomes.add(VoiceOutcome.failed(S.voiceNotUnderstood(heard)));
+    }
     final allOk = outcomes.every((o) => o.ok);
     allOk ? HapticFeedback.lightImpact() : HapticFeedback.heavyImpact();
     _showVoiceFeedback(outcomes, undo: outcomes.any((o) => o.ok));

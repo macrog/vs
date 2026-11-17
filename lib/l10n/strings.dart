@@ -106,6 +106,22 @@ class S {
     'No players yet. Add the players of your club.',
     'Aún no hay jugadores. Añade los jugadores de tu club.',
   );
+  static String get searchPlayers => _t('Search players', 'Buscar jugadores');
+  static String get searchPlayersHint =>
+      _t('Search by name or number', 'Buscar por nombre o dorsal');
+  static String get playerActions =>
+      _t('Player actions', 'Acciones del jugador');
+  static String activePlayersCount(int n) => _t('$n active', '$n en plantilla');
+  static String allPlayersCount(int n) => _t('All ($n)', 'Todos ($n)');
+  static String playersForCategoryCount(String category, int count) =>
+      '$category ($count)';
+  static String get noPlayersForFilter => _t(
+    'No players match these filters.',
+    'Ningún jugador coincide con estos filtros.',
+  );
+  static String get categoryValidationHint =>
+      _t('Competition age categories', 'Categorías de edad de competición');
+  static String get defaultPositionTag => _t('Default', 'Habitual');
   static String get archived => _t('(archived)', '(archivado)');
   static String get unknownPlayer =>
       _t('Unknown player', 'Jugador desconocido');
@@ -149,6 +165,9 @@ class S {
     'No teams yet. Create a team and pick its players.',
     'Aún no hay equipos. Crea un equipo y elige sus jugadores.',
   );
+  static String get teamsSubtitle =>
+      _t('Manage your teams and rosters', 'Gestiona tus equipos y plantillas');
+  static String teamCount(int n) => _t('$n teams', '$n equipos');
   static String teamPlayersCount(int n) => _t('$n players', '$n jugadores');
   static String get teamPlayers =>
       _t('Players in this team', 'Jugadores del equipo');
@@ -343,7 +362,8 @@ class S {
   // Match / set setup
   static String get newMatch => _t('New match', 'Nuevo partido');
   static String get opponentName => _t('Opponent name', 'Nombre del rival');
-  static String get matchVenue => _t('Venue', 'Ubicación');
+  static String get changeVenue =>
+      _t('Change home/away', 'Cambiar local/visitante');
   static String get home => _t('Home', 'Local');
   static String get away => _t('Away', 'Visitante');
   static String bestOf(int setsToWin) =>
@@ -691,6 +711,34 @@ class S {
 
   // Matches & summary
   static String get noMatches => _t('No matches yet.', 'Aún no hay partidos.');
+  static String get matchHistorySubtitle =>
+      _t('Club match history', 'Historial de partidos del club');
+  static String get currentForm => _t('Current form', 'Forma actual');
+  static String get playedCount => _t('Played', 'Jugados');
+  static String matchRecord(int wins, int losses) =>
+      _t('$wins W – $losses L', '$wins G – $losses P');
+  static String get allMatches => _t('All matches', 'Todos los partidos');
+  static String victoriesCount(int n) => _t('Victories ($n)', 'Victorias ($n)');
+  static String defeatsCount(int n) => _t('Defeats ($n)', 'Derrotas ($n)');
+  static String get allSeasons => _t('All seasons', 'Todas las temporadas');
+  static String get seasonFilter =>
+      _t('Filter by season', 'Filtrar por temporada');
+  static String seasonLabel(int startYear) =>
+      '$startYear/${(startYear + 1).toString().substring(2)}';
+  static String get searchMatches => _t('Search matches', 'Buscar partidos');
+  static String get searchMatchesHint =>
+      _t('Search teams or opponent', 'Buscar equipos o rival');
+  static String get noMatchesForFilter => _t(
+    'No matches found for these filters.',
+    'No se encontraron partidos con estos filtros.',
+  );
+  static String get matchActions => _t('Match actions', 'Acciones del partido');
+  static String get setBreakdown => _t('Set breakdown', 'Desglose de sets');
+  static String get totalPoints => _t('Total points', 'Puntos totales');
+  static String setCount(int n) => _t('$n sets', '$n sets');
+  static String get tieBreak => _t('Tie-break', 'Desempate');
+  static String get cleanSweep =>
+      _t('Clean sweep', 'Victoria sin sets perdidos');
   static String vs(String opponent) => 'vs $opponent';
   static String get inProgress => _t('In progress', 'En curso');
   static String get matchWon => _t('Won', 'Ganado');
@@ -714,16 +762,101 @@ class S {
   static String get allTeams => _t('All teams', 'Todos los equipos');
   static String get allCompletedMatches =>
       _t('All completed matches', 'Todos los partidos terminados');
+  static String get playerProgress =>
+      _t('Player progress', 'Progreso del jugador');
+  static String get playerProgressHint => _t(
+    'Swipe to view one metric at a time. Tap a point to inspect that game. Games are shown oldest to newest.',
+    'Desliza para ver una métrica cada vez. Toca un punto para consultar ese partido. Los partidos aparecen del más antiguo al más reciente.',
+  );
+  static String get playerProgressLockedTitle =>
+      _t('Premium player progress', 'Progreso del jugador con Premium');
+  static String get playerProgressLockedHint => _t(
+    'Track points, attack, serving and reception game by game.',
+    'Sigue los puntos, el ataque, el saque y la recepción partido a partido.',
+  );
+  static String get playerProgressEmpty =>
+      _t('No completed matches yet.', 'Aún no hay partidos terminados.');
+  static String get playerProgressMetricNoData => _t(
+    'No recorded data for this metric in these matches.',
+    'No hay datos registrados de esta métrica en estos partidos.',
+  );
+  static String progressPage(int current, int total) =>
+      _t('$current of $total', '$current de $total');
+  static String get previousProgressMetric =>
+      _t('Previous metric', 'Métrica anterior');
+  static String get nextProgressMetric =>
+      _t('Next metric', 'Métrica siguiente');
+  static String gameNumber(int n) => _t('Game $n', 'Partido $n');
+  static String get progressPoints =>
+      _t('Points per game', 'Puntos por partido');
+  static String get progressPointsDescription => _t(
+    'Direct points from the player\'s attack kills, blocks and service aces.',
+    'Puntos directos del jugador por ataques, bloqueos y aces de saque.',
+  );
+  static String get progressKillPct =>
+      _t('Attack kill rate', 'Porcentaje de ataques que son punto');
+  static String get progressKillPctDescription => _t(
+    'The share of recorded attacks that ended in a kill. Attempts include kills, errors and playable attacks.',
+    'Proporción de ataques registrados que terminaron en punto. Se cuentan puntos, errores y ataques que siguieron en juego.',
+  );
+  static String get progressAcs =>
+      _t('Attack contribution (ACS)', 'Contribución de ataque (ACS)');
+  static String get progressAcsDescription => _t(
+    'Attack kill rate adjusted for attack volume, reflecting both accuracy and number of attempts.',
+    'Porcentaje de ataques que son punto, ajustado por el número de intentos; refleja precisión y volumen.',
+  );
+  static String get progressServeEfficiency =>
+      _t('Service efficiency', 'Eficacia del saque');
+  static String get progressServeEfficiencyDescription => _t(
+    'Net aces after service errors per 100 serves. Negative values mean more service errors than aces.',
+    'Aces netos tras restar errores por cada 100 saques. Un valor negativo significa más errores que aces.',
+  );
+  static String get progressReceptionQuality =>
+      _t('Reception quality', 'Calidad de recepción');
+  static String get progressReceptionQualityDescription => _t(
+    'Reception ratings as a share of the maximum possible score (3 points per reception).',
+    'Valoraciones de recepción como proporción de la puntuación máxima posible (3 puntos por recepción).',
+  );
+  static String get progressRcs =>
+      _t('Reception contribution (RCS)', 'Contribución de recepción (RCS)');
+  static String get progressRcsDescription => _t(
+    'Reception rating adjusted for the number of receptions, combining quality and volume.',
+    'Valoración de recepción ajustada por el número de recepciones; combina calidad y volumen.',
+  );
   static String get skillComparison =>
       _t('Skills vs team average', 'Habilidades vs media del equipo');
   static String get teamAverage => _t('Team average', 'Media del equipo');
   static String get perMatch => _t('By match', 'Por partido');
   static String get receptionBreakdown =>
       _t('Reception ratings', 'Valoraciones de recepción');
+  static String get receptionQualityBreakdown =>
+      _t('Reception quality breakdown', 'Desglose de calidad de recepción');
   static String get matchesPlayed => _t('Matches played', 'Partidos jugados');
   static String get matchesWL => _t('Matches W–L', 'Partidos G–P');
   static String get setsWL => _t('Sets W–L', 'Sets G–P');
   static String get pointsWL => _t('Points W–L', 'Puntos G–P');
+  static String get errorComparison =>
+      _t('Our errors vs their errors', 'Nuestros errores vs los suyos');
+  static String get attackQualityBreakdown =>
+      _t('Attack quality breakdown', 'Desglose de calidad de ataque');
+  static String get serviceBreakdown =>
+      _t('Service breakdown', 'Desglose de saque');
+  static String get inPlay => _t('In play', 'En juego');
+  static String get bestPlayers => _t('Best players', 'Mejores jugadores');
+  static String get mostPoints => _t('Most points', 'Más puntos');
+  static String get bestAttacker => _t('Best attacker', 'Mejor atacante');
+  static String get bestBlock => _t('Best block', 'Mejor bloqueo');
+  static String get bestService => _t('Best service', 'Mejor saque');
+  static String get bestReceiver => _t('Best receiver', 'Mejor receptor/a');
+  static String get mostInvolved => _t('Most involved', 'Mayor participación');
+  static String get mvp => 'MVP';
+  static String get tied => _t('Tied', 'Empate');
+  static String netDifferential(String difference) =>
+      _t('$difference net differential', 'Diferencia neta: $difference');
+  static String get ourErrors => _t('Our errors', 'Nuestros errores');
+  static String get theirErrors => _t('Their errors', 'Sus errores');
+  static String get statsLegendTitle =>
+      _t('Statistics legend', 'Leyenda de estadísticas');
   static String get kills => _t('Attack kills', 'Puntos de ataque');
   static String get blocks => _t('Block points', 'Puntos de bloqueo');
   static String get aces => _t('Service aces', 'Aces');
@@ -757,6 +890,10 @@ class S {
   static String get perfectPct => _t('Perfect reception', 'Recepción perfecta');
   static String get positivePct =>
       _t('Positive reception', 'Recepción positiva');
+  static String get receptionRatingErrors => _t('Errors', 'Errores');
+  static String get averageReception =>
+      _t('Average reception', 'Media de recepción');
+  static String get receptionRatingScale => '(0–3)';
   static String get avgRating =>
       _t('Avg reception (0–3)', 'Media recepción (0–3)');
   static String get qualityPct =>
@@ -986,6 +1123,10 @@ class S {
   static String get premiumVoice => _t(
     'Voice commands: record the whole set by speaking, offline, without touching the screen.',
     'Comandos de voz: registra todo el set hablando, sin conexión y sin tocar la pantalla.',
+  );
+  static String get premiumProgress => _t(
+    'Player progress charts: compare points, attack, serving and reception game by game.',
+    'Gráficos de progreso: compara puntos, ataque, saque y recepción partido a partido.',
   );
   static String premiumTeams(int teams, int players) => _t(
     'Unlimited teams and players. The free version allows $teams teams and $players players per team.',

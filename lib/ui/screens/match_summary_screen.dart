@@ -246,10 +246,8 @@ class _MatchSummaryScreenState extends State<MatchSummaryScreen> {
                 builder: (_) => PlayerStatsScreen(
                   playerId: p.id,
                   playerIds: [for (final player in players) player.id],
-                  comparisonMatchIds: [
-                    for (final match in store.matches)
-                      if (match.isCompleted && match.teamId == m.teamId) match.id,
-                  ],
+                  statsMatchIds: [m.id],
+                  comparisonMatchIds: [m.id],
                 ),
               ),
             ),

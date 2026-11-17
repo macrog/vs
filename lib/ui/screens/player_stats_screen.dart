@@ -4,6 +4,7 @@ import '../../l10n/strings.dart';
 import '../../logic/stats.dart';
 import '../store_scope.dart';
 import '../theme.dart';
+import '../widgets/player_progress_chart.dart';
 import '../widgets/player_role_badge.dart';
 import '../widgets/player_skills_radar.dart';
 import '../widgets/stats_widgets.dart';
@@ -15,11 +16,13 @@ class PlayerStatsScreen extends StatefulWidget {
     super.key,
     required this.playerId,
     this.playerIds = const [],
+    this.statsMatchIds,
     this.comparisonMatchIds,
   });
 
   final String playerId;
   final List<String> playerIds;
+  final List<String>? statsMatchIds;
   final List<String>? comparisonMatchIds;
 
   @override
@@ -64,7 +67,9 @@ class _PlayerStatsScreenState extends State<PlayerStatsScreen> {
                 match.participantIds().any((id) => _playerIds.contains(id)),
           )
         : store.matches.where(
-            (match) => widget.comparisonMatchIds!.contains(match.id) && match.isCompleted,
+            (match) =>
+                widget.comparisonMatchIds!.contains(match.id) &&
+                match.isCompleted,
           );
     final comparisonReport = computeStats(comparisonMatches);
     final comparisonPlayerIds = {
@@ -72,13 +77,18 @@ class _PlayerStatsScreenState extends State<PlayerStatsScreen> {
     };
 
     return Scaffold(
-      appBar: AppBar(title: Text('${player.label}${player.archived ? ' ${S.archived}' : ''}')),
+      appBar: AppBar(
+        title: Text(
+          '${player.label}${player.archived ? ' ${S.archived}' : ''}',
+        ),
+      ),
       body: PageView.builder(
         controller: _controller,
         itemCount: _playerIds.length,
         onPageChanged: (page) => setState(() => _page = page),
         itemBuilder: (context, index) => _PlayerStatsPage(
           playerId: _playerIds[index],
+          statsMatchIds: widget.statsMatchIds?.toSet(),
           comparisonReport: comparisonReport,
           comparisonPlayerIds: comparisonPlayerIds,
         ),
@@ -90,11 +100,13 @@ class _PlayerStatsScreenState extends State<PlayerStatsScreen> {
 class _PlayerStatsPage extends StatelessWidget {
   const _PlayerStatsPage({
     required this.playerId,
+    required this.statsMatchIds,
     required this.comparisonReport,
     required this.comparisonPlayerIds,
   });
 
   final String playerId;
+  final Set<String>? statsMatchIds;
   final StatsReport comparisonReport;
   final Set<String> comparisonPlayerIds;
 
@@ -104,9 +116,23 @@ class _PlayerStatsPage extends StatelessWidget {
     final player = store.club.playerById(playerId);
     if (player == null) return Center(child: Text(S.notFound));
     final text = Theme.of(context).textTheme;
+    final showCareerCharts = statsMatchIds == null;
+    final matchIds = statsMatchIds;
     final completed = store.matches
-        .where((m) => m.isCompleted && m.participantIds().contains(playerId))
+        .where(
+          (m) =>
+              m.isCompleted &&
+              m.participantIds().contains(playerId) &&
+              (matchIds == null || matchIds.contains(m.id)),
+        )
         .toList();
+    final progressMatches =
+        store.matches
+            .where(
+              (m) => m.isCompleted && m.participantIds().contains(playerId),
+            )
+            .toList()
+          ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     final report = computeStats(completed);
     final s = report.player(playerId);
     final r = s.reception;
@@ -125,10 +151,16 @@ class _PlayerStatsPage extends StatelessWidget {
       (
         label: S.colRcs,
         player: r.contributionScore,
-        average: averagePlayerMetric(teamPlayers, (stats) => stats.reception.contributionScore),
+        average: averagePlayerMetric(
+          teamPlayers,
+          (stats) => stats.reception.contributionScore,
+        ),
         playerText: fmtAvg(r.contributionScore),
         averageText: fmtAvg(
-          averagePlayerMetric(teamPlayers, (stats) => stats.reception.contributionScore),
+          averagePlayerMetric(
+            teamPlayers,
+            (stats) => stats.reception.contributionScore,
+          ),
         ),
       ),
       (
@@ -140,18 +172,28 @@ class _PlayerStatsPage extends StatelessWidget {
       ),
       (
         label: S.serveEfficiency,
-        player: s.serveEfficiencyPct == null ? null : s.serveEfficiencyPct! + 100,
-        average: team.serveEfficiencyPct == null ? null : team.serveEfficiencyPct! + 100,
+        player: s.serveEfficiencyPct == null
+            ? null
+            : s.serveEfficiencyPct! + 100,
+        average: team.serveEfficiencyPct == null
+            ? null
+            : team.serveEfficiencyPct! + 100,
         playerText: fmtPct(s.serveEfficiencyPct),
         averageText: fmtPct(team.serveEfficiencyPct),
       ),
       (
         label: S.colAcs,
         player: s.attackContributionScore,
-        average: averagePlayerMetric(teamPlayers, (stats) => stats.attackContributionScore),
+        average: averagePlayerMetric(
+          teamPlayers,
+          (stats) => stats.attackContributionScore,
+        ),
         playerText: fmtAvg(s.attackContributionScore),
         averageText: fmtAvg(
-          averagePlayerMetric(teamPlayers, (stats) => stats.attackContributionScore),
+          averagePlayerMetric(
+            teamPlayers,
+            (stats) => stats.attackContributionScore,
+          ),
         ),
       ),
     ];
@@ -165,8 +207,14 @@ class _PlayerStatsPage extends StatelessWidget {
           ),
           const SizedBox(height: 8),
         ],
-        SectionTitle(S.skillComparison),
-        PlayerSkillsRadar(skills: skills, playerName: player.label, averageLabel: S.teamAverage),
+        if (showCareerCharts) ...[
+          SectionTitle(S.skillComparison),
+          PlayerSkillsRadar(
+            skills: skills,
+            playerName: player.label,
+            averageLabel: S.teamAverage,
+          ),
+        ],
         SectionTitle(S.allCompletedMatches),
         _PlayerMetricTable(
           [
@@ -190,7 +238,12 @@ class _PlayerStatsPage extends StatelessWidget {
             (S.receptionContributionScore, fmtAvg(r.contributionScore)),
             (S.involvement, fmtPct(s.involvementPct(report.team.totalRallies))),
           ],
-          valueColors: {S.serveEfficiency: ?serveEfficiencyColor(context, s.serveEfficiencyPct)},
+          valueColors: {
+            S.serveEfficiency: ?serveEfficiencyColor(
+              context,
+              s.serveEfficiencyPct,
+            ),
+          },
         ),
         SectionTitle(S.receptionBreakdown),
         Card(
@@ -207,7 +260,10 @@ class _PlayerStatsPage extends StatelessWidget {
                     child: Text('$rating'),
                   ),
                   title: Text(S.ratingTitle(rating)),
-                  trailing: Text('${r.counts[rating]}', style: text.titleMedium),
+                  trailing: Text(
+                    '${r.counts[rating]}',
+                    style: text.titleMedium,
+                  ),
                 ),
             ],
           ),
@@ -248,12 +304,22 @@ class _PlayerStatsPage extends StatelessWidget {
                   final ms = matchReport.player(playerId);
                   final teamOtherErrors = matchReport.team.otherErrors;
                   return DataRow(
-                    onSelectChanged: (_) => Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => MatchSummaryScreen(matchId: m.id))),
+                    onSelectChanged: (_) => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => MatchSummaryScreen(matchId: m.id),
+                      ),
+                    ),
                     cells: [
-                      DataCell(Text('${store.matchTitle(m)} · ${fmtDate(m.createdAt)}')),
                       DataCell(
-                        Text('${ms.points}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                        Text(
+                          '${store.matchTitle(m)} · ${fmtDate(m.createdAt)}',
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          '${ms.points}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
                       ),
                       DataCell(Text('${ms.kills}')),
                       DataCell(Text('${ms.attacks}')),
@@ -274,18 +340,84 @@ class _PlayerStatsPage extends StatelessWidget {
                       DataCell(
                         Text(
                           fmtPct(
-                            teamOtherErrors == 0 ? null : ms.otherErrors * 100 / teamOtherErrors,
+                            teamOtherErrors == 0
+                                ? null
+                                : ms.otherErrors * 100 / teamOtherErrors,
                           ),
                         ),
                       ),
-                      DataCell(Text(fmtPct(ms.involvementPct(matchReport.team.totalRallies)))),
+                      DataCell(
+                        Text(
+                          fmtPct(
+                            ms.involvementPct(matchReport.team.totalRallies),
+                          ),
+                        ),
+                      ),
                     ],
                   );
                 }(),
             ],
           ),
         ),
+        if (showCareerCharts) ...[
+          SectionTitle(S.playerProgress),
+          if (store.premium)
+            PlayerProgressChart(
+              key: ValueKey(playerId),
+              playerId: playerId,
+              matches: progressMatches,
+            )
+          else
+            const _LockedPlayerProgressCard(),
+        ],
       ],
+    );
+  }
+}
+
+class _LockedPlayerProgressCard extends StatelessWidget {
+  const _LockedPlayerProgressCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.lock_outline, color: theme.colorScheme.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          S.playerProgressLockedTitle,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                      ),
+                      Chip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(S.premium),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    S.playerProgressLockedHint,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -302,7 +434,9 @@ class _PlayerMetricTable extends StatelessWidget {
     final text = theme.textTheme.bodyMedium;
     return Table(
       columnWidths: const {0: FlexColumnWidth(3), 1: FlexColumnWidth(1)},
-      border: TableBorder(horizontalInside: BorderSide(color: theme.colorScheme.outlineVariant)),
+      border: TableBorder(
+        horizontalInside: BorderSide(color: theme.colorScheme.outlineVariant),
+      ),
       children: [
         for (final (label, value) in items)
           TableRow(
@@ -318,7 +452,9 @@ class _PlayerMetricTable extends StatelessWidget {
                   textAlign: TextAlign.end,
                   style: text?.copyWith(
                     color: valueColors[label],
-                    fontWeight: valueColors[label] == null ? null : FontWeight.w600,
+                    fontWeight: valueColors[label] == null
+                        ? null
+                        : FontWeight.w600,
                   ),
                 ),
               ),

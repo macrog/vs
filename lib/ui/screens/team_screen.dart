@@ -5,12 +5,35 @@ import '../../l10n/strings.dart';
 import '../../models/enums.dart';
 import '../../models/team.dart';
 import '../store_scope.dart';
+import '../theme.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/player_role_badge.dart';
+import '../widgets/tab_page_heading.dart';
 import 'player_stats_screen.dart';
 
 /// The club's "bench": every player, regardless of team.
-class PlayersScreen extends StatelessWidget {
+class PlayersScreen extends StatefulWidget {
   const PlayersScreen({super.key});
+
+  @override
+  State<PlayersScreen> createState() => _PlayersScreenState();
+}
+
+class _PlayersScreenState extends State<PlayersScreen> {
+  static const _allTeams = '__all_teams__';
+  static const _uncategorized = '__uncategorized__';
+
+  final _searchController = TextEditingController();
+  String? _teamFilter;
+  String? _categoryFilter;
+  PlayerRole? _roleFilter;
+  bool _searchOpen = false;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   Future<void> _edit(BuildContext context, Player? player) async {
     final store = StoreScope.read(context);
@@ -82,88 +105,609 @@ class PlayersScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final club = store.club;
-    final players = club.activePlayers;
-    final playerIds = players.map((player) => player.id).toSet();
+    final allPlayers = club.activePlayers;
+    final roster = allPlayers
+        .where(
+          (player) =>
+              _teamFilter == null ||
+              club.teamById(_teamFilter)?.playerIds.contains(player.id) == true,
+        )
+        .toList();
+    final team = club.teamById(_teamFilter);
+    final categories = club.sortedCategories
+        .where((category) => roster.any((p) => p.categoryId == category.id))
+        .toList();
+    final roles = PlayerRole.values
+        .where((role) => roster.any((p) => p.role == role))
+        .toList();
+    final query = _searchController.text.trim().toLowerCase();
+    final players = roster.where((player) {
+      if (_categoryFilter == _uncategorized && player.categoryId != null) {
+        return false;
+      }
+      if (_categoryFilter != null &&
+          _categoryFilter != _uncategorized &&
+          player.categoryId != _categoryFilter) {
+        return false;
+      }
+      if (_roleFilter != null && player.role != _roleFilter) return false;
+      if (query.isNotEmpty &&
+          !player.name.toLowerCase().contains(query) &&
+          !player.number.toString().contains(query)) {
+        return false;
+      }
+      return true;
+    }).toList();
+    final playerIds = allPlayers.map((player) => player.id).toSet();
     final comparisonMatchIds = [
       for (final match in store.matches)
         if (match.isCompleted && match.participantIds().any(playerIds.contains))
           match.id,
     ];
     final year = store.categoriesYear;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(S.navPlayers),
-        actions: [
-          TextButton.icon(
-            onPressed: players.isEmpty
-                ? null
-                : () => _updateCategories(context),
-            icon: const Icon(Icons.autorenew),
-            label: Text(S.updateCategories),
-          ),
-        ],
-      ),
+      backgroundColor: scheme.surfaceContainerLowest,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _edit(context, null),
         icon: const Icon(Icons.person_add),
         label: Text(S.addPlayer),
       ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 96),
-        children: [
-          if (year != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Text(
-                S.categoriesYear(year),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: PopupMenuButton<String>(
+                    tooltip: S.team,
+                    onSelected: (id) => setState(() {
+                      _teamFilter = id == _allTeams ? null : id;
+                      _categoryFilter = null;
+                      _roleFilter = null;
+                    }),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: _allTeams,
+                        child: Text('${S.allTeams} (${allPlayers.length})'),
+                      ),
+                      for (final option in club.teams)
+                        PopupMenuItem(
+                          value: option.id,
+                          child: Text(
+                            '${option.name} (${club.rosterOf(option).length})',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    child: _TeamSelector(name: team?.name ?? S.allTeams),
+                  ),
+                ),
+                if (year != null) ...[
+                  const SizedBox(width: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: scheme.outlineVariant),
+                    ),
+                    child: Text(
+                      S.seasonLabel(year),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+                IconButton(
+                  tooltip: S.searchPlayers,
+                  onPressed: () => setState(() {
+                    _searchOpen = !_searchOpen;
+                    if (!_searchOpen) _searchController.clear();
+                  }),
+                  icon: Icon(_searchOpen ? Icons.close : Icons.search),
+                ),
+              ],
             ),
-          if (players.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(S.noPlayers),
-            ),
-          for (final p in players)
-            ListTile(
-              leading: CircleAvatar(child: Text('${p.number}')),
-              title: Text(p.name),
-              subtitle: Text(
-                [
-                  [
-                    club.categoryById(p.categoryId)?.name ?? S.noCategory,
-                    if (p.birthYear != null) '${p.birthYear}',
-                    if (p.defaultPosition != null)
-                      S.positionShort(p.defaultPosition!),
-                    if (p.role != null) S.playerRoleName(p.role!),
-                  ].join(' · '),
-                  if (club.teams.any((t) => t.playerIds.contains(p.id)))
-                    club.teams
-                        .where((t) => t.playerIds.contains(p.id))
-                        .map((t) => t.name)
-                        .join(', '),
-                ].join('\n'),
-              ),
-              isThreeLine: club.teams.any((t) => t.playerIds.contains(p.id)),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => PlayerStatsScreen(
-                    playerId: p.id,
-                    playerIds: [for (final player in players) player.id],
-                    comparisonMatchIds: comparisonMatchIds,
+            if (_searchOpen) ...[
+              const SizedBox(height: 8),
+              TextField(
+                controller: _searchController,
+                autofocus: true,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: S.searchPlayersHint,
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: S.clear,
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() {});
+                          },
+                          icon: const Icon(Icons.close),
+                        ),
+                  isDense: true,
+                  filled: true,
+                  fillColor: scheme.surface,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
                 ),
               ),
-              trailing: PopupMenuButton<bool>(
-                onSelected: (edit) =>
-                    edit ? _edit(context, p) : _remove(context, p),
+            ],
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: TabPageHeading(
+                title: S.navPlayers,
+                subtitle: team?.name ?? S.allPlayers,
+                badge: S.activePlayersCount(allPlayers.length),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: allPlayers.isEmpty
+                    ? null
+                    : () => _updateCategories(context),
+                icon: const Icon(Icons.sync, size: 17),
+                label: Text(S.updateCategories),
+              ),
+            ),
+            if (year != null) _CategoryNotice(year: year),
+            if (roster.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _RosterFilterChip(
+                        label: S.allPlayersCount(roster.length),
+                        selected:
+                            _categoryFilter == null && _roleFilter == null,
+                        onSelected: () => setState(() {
+                          _categoryFilter = null;
+                          _roleFilter = null;
+                        }),
+                      ),
+                      for (final category in categories)
+                        _RosterFilterChip(
+                          label: S.playersForCategoryCount(
+                            category.name,
+                            roster
+                                .where((p) => p.categoryId == category.id)
+                                .length,
+                          ),
+                          selected: _categoryFilter == category.id,
+                          onSelected: () => setState(() {
+                            _categoryFilter = category.id;
+                            _roleFilter = null;
+                          }),
+                        ),
+                      if (roster.any((p) => p.categoryId == null))
+                        _RosterFilterChip(
+                          label: S.playersForCategoryCount(
+                            S.noCategory,
+                            roster.where((p) => p.categoryId == null).length,
+                          ),
+                          selected: _categoryFilter == _uncategorized,
+                          onSelected: () => setState(() {
+                            _categoryFilter = _uncategorized;
+                            _roleFilter = null;
+                          }),
+                        ),
+                      for (final role in roles)
+                        _RosterFilterChip(
+                          label:
+                              '${S.playerRoleAbbreviation(role)} '
+                              '(${roster.where((p) => p.role == role).length})',
+                          selected: _roleFilter == role,
+                          onSelected: () => setState(() {
+                            _roleFilter = role;
+                            _categoryFilter = null;
+                          }),
+                          accent: true,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            if (players.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: _EmptyRoster(
+                  message: allPlayers.isEmpty
+                      ? S.noPlayers
+                      : S.noPlayersForFilter,
+                ),
+              ),
+            for (final player in players) ...[
+              _PlayerRosterCard(
+                player: player,
+                categoryName:
+                    club.categoryById(player.categoryId)?.name ?? S.noCategory,
+                age: player.birthYear == null
+                    ? null
+                    : DateTime.now().year - player.birthYear!,
+                teams: club.teams
+                    .where((t) => t.playerIds.contains(player.id))
+                    .map((t) => t.name)
+                    .toList(),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => PlayerStatsScreen(
+                      playerId: player.id,
+                      playerIds: [
+                        for (final rosterPlayer in allPlayers) rosterPlayer.id,
+                      ],
+                      comparisonMatchIds: comparisonMatchIds,
+                    ),
+                  ),
+                ),
+                onEdit: () => _edit(context, player),
+                onDelete: () => _remove(context, player),
+              ),
+              const SizedBox(height: 10),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TeamSelector extends StatelessWidget {
+  const _TeamSelector({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLowest,
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.circle, size: 9, color: StatColors.of(context).us),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Icon(
+            Icons.keyboard_arrow_down,
+            size: 18,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryNotice extends StatelessWidget {
+  const _CategoryNotice({required this.year});
+
+  final int year;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.secondaryContainer,
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.calendar_month_outlined,
+            color: theme.colorScheme.onSecondaryContainer,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  S.categoriesYear(year),
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  S.categoryValidationHint,
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Icon(
+            Icons.check_circle_outline,
+            color: theme.colorScheme.onSecondaryContainer,
+            size: 18,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RosterFilterChip extends StatelessWidget {
+  const _RosterFilterChip({
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+    this.accent = false,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: (_) => onSelected(),
+        showCheckmark: false,
+        side: BorderSide(
+          color: selected || accent
+              ? theme.colorScheme.primary
+              : theme.colorScheme.outlineVariant,
+        ),
+        backgroundColor: theme.colorScheme.surfaceContainerLowest,
+        selectedColor: theme.colorScheme.primaryContainer,
+        labelStyle: theme.textTheme.labelMedium?.copyWith(
+          color: selected
+              ? theme.colorScheme.onPrimaryContainer
+              : theme.colorScheme.onSurfaceVariant,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        ),
+        visualDensity: VisualDensity.compact,
+      ),
+    );
+  }
+}
+
+class _EmptyRoster extends StatelessWidget {
+  const _EmptyRoster({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          children: [
+            Icon(
+              Icons.groups_2_outlined,
+              size: 36,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 8),
+            Text(message, textAlign: TextAlign.center),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PlayerRosterCard extends StatelessWidget {
+  const _PlayerRosterCard({
+    required this.player,
+    required this.categoryName,
+    required this.age,
+    required this.teams,
+    required this.onTap,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final Player player;
+  final String categoryName;
+  final int? age;
+  final List<String> teams;
+  final VoidCallback onTap;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHigh,
+                  border: Border.all(color: theme.colorScheme.outlineVariant),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '${player.number}',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 7,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          player.name,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (player.role case final role?) ...[
+                          PlayerRoleBadge(role: role, compact: true),
+                          Text(
+                            S.playerRoleName(role),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 3,
+                      children: [
+                        Text(
+                          categoryName,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (player.birthYear case final birthYear?) ...[
+                          _MetaSeparator(),
+                          Text(
+                            '$birthYear${age == null ? '' : ' (${S.ageYears(age!)})'}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (player.defaultPosition case final position?) ...[
+                      const SizedBox(height: 8),
+                      _PlayerTag(
+                        label:
+                            '${S.positionShort(position)} · '
+                            '${S.defaultPositionTag}',
+                        accent: true,
+                      ),
+                    ],
+                    if (teams.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 5,
+                        children: [
+                          for (final team in teams) _PlayerTag(label: team),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              PopupMenuButton<bool>(
+                tooltip: S.playerActions,
+                padding: EdgeInsets.zero,
+                onSelected: (edit) => edit ? onEdit() : onDelete(),
                 itemBuilder: (_) => [
                   PopupMenuItem(value: true, child: Text(S.edit)),
                   PopupMenuItem(value: false, child: Text(S.delete)),
                 ],
+                icon: Icon(
+                  Icons.more_vert,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-        ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MetaSeparator extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) =>
+      Text('·', style: TextStyle(color: Theme.of(context).colorScheme.outline));
+}
+
+class _PlayerTag extends StatelessWidget {
+  const _PlayerTag({required this.label, this.accent = false});
+
+  final String label;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: accent
+            ? theme.colorScheme.tertiaryContainer
+            : theme.colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: accent
+              ? theme.colorScheme.onTertiaryContainer
+              : theme.colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

@@ -129,8 +129,9 @@ class AppStore extends ChangeNotifier {
       if (team == null || !candidatesFor(team).any((p) => p.id == playerId)) {
         throw ArgumentError('Player is not eligible for this match');
       }
-      if (isPlayerExcluded(m, playerId))
+      if (isPlayerExcluded(m, playerId)) {
         throw StateError('Player is already excluded');
+      }
     }
 
     final rotation = stateOf(m).rotation;
@@ -725,8 +726,9 @@ class AppStore extends ChangeNotifier {
     PointType type, {
     List<String> playerIds = const [],
   }) {
-    if (!canRecordRally(m))
+    if (!canRecordRally(m)) {
       throw StateError('Set is closed or already decided');
+    }
     _addEvent(
       m,
       kind: EventKind.point,
@@ -737,8 +739,9 @@ class AppStore extends ChangeNotifier {
   }
 
   void recordTimeout(VolleyMatch m, Side side) {
-    if (!canRecordTimeout(m, side))
+    if (!canRecordTimeout(m, side)) {
       throw StateError('Timeout not possible now');
+    }
     _addEvent(m, kind: EventKind.timeout, timeoutSide: side);
   }
 
@@ -759,8 +762,9 @@ class AppStore extends ChangeNotifier {
 
   /// An attack that kept the ball in play; can happen several times per rally.
   void recordAttackAttempt(VolleyMatch m, String playerId) {
-    if (!canRecordRally(m))
+    if (!canRecordRally(m)) {
       throw StateError('Set is closed or already decided');
+    }
     _addEvent(m, kind: EventKind.attack, playerIds: [playerId]);
   }
 
