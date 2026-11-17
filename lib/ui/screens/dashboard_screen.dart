@@ -80,38 +80,36 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
             children: [
-              Row(
+              Column(
                 children: [
-                  Expanded(
-                    child: _Filter<String?>(
-                      label: S.team,
-                      value: team?.id,
-                      items: [
-                        (null, S.allTeams),
-                        for (final t in club.teams) (t.id, t.name),
-                      ],
-                      onChanged: (v) => setState(() {
-                        _teamFilter = v;
-                        _matchFilter = null;
-                      }),
-                    ),
+                  _Filter<String?>(
+                    label: S.team,
+                    value: team?.id,
+                    items: [
+                      (null, S.allTeams),
+                      for (final t in club.teams) (t.id, t.name),
+                    ],
+                    onChanged: (v) => setState(() {
+                      _teamFilter = v;
+                      _matchFilter = null;
+                    }),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _Filter<String?>(
-                      label: S.filterMatch,
-                      value: selected?.id,
-                      items: [
-                        (null, S.allCompletedMatches),
-                        for (final m in teamMatches)
-                          (
-                            m.id,
-                            '${store.matchTitle(m)} · ${fmtDate(m.createdAt)}'
-                                '${m.isCompleted ? '' : ' · ${S.inProgress}'}',
-                          ),
-                      ],
-                      onChanged: (v) => setState(() => _matchFilter = v),
-                    ),
+                  const SizedBox(height: 8),
+                  _MatchFilter(
+                    label: S.filterMatch,
+                    value: selected?.id,
+                    items: [
+                      (id: null, title: S.allCompletedMatches, details: null),
+                      for (final m in teamMatches)
+                        (
+                          id: m.id,
+                          title: store.matchTitle(m),
+                          details:
+                              '${fmtDate(m.createdAt)}'
+                              '${m.isCompleted ? '' : ' · ${S.inProgress}'}',
+                        ),
+                    ],
+                    onChanged: (value) => setState(() => _matchFilter = value),
                   ),
                 ],
               ),
@@ -844,24 +842,23 @@ class _Filter<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InputDecorator(
-      decoration: InputDecoration(
-        labelText: label,
-        filled: true,
-        fillColor: Theme.of(context).colorScheme.surfaceContainerLowest,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(24),
-          borderSide: BorderSide(
-            color: Theme.of(context).colorScheme.outlineVariant,
-          ),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-      ),
+      decoration: _filterDecoration(context, label),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
           isExpanded: true,
+          itemHeight: null,
           icon: const Icon(Icons.keyboard_arrow_down_rounded),
           value: value,
+          selectedItemBuilder: (context) => [
+            for (final (_, text) in items)
+              SizedBox(
+                height: _filterValueHeight,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(text, overflow: TextOverflow.ellipsis),
+                ),
+              ),
+          ],
           items: [
             for (final (v, text) in items)
               DropdownMenuItem(
@@ -872,6 +869,135 @@ class _Filter<T> extends StatelessWidget {
           onChanged: (v) => onChanged(v as T),
         ),
       ),
+    );
+  }
+}
+
+const _filterValueHeight = 40.0;
+
+InputDecoration _filterDecoration(BuildContext context, String label) {
+  final scheme = Theme.of(context).colorScheme;
+  return InputDecoration(
+    labelText: label,
+    isDense: true,
+    filled: true,
+    fillColor: scheme.surfaceContainerLowest,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(24),
+      borderSide: BorderSide(color: scheme.outlineVariant),
+    ),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+  );
+}
+
+class _MatchFilter extends StatelessWidget {
+  const _MatchFilter({
+    required this.label,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String? value;
+  final List<({String? id, String title, String? details})> items;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return InputDecorator(
+      decoration: _filterDecoration(context, label),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String?>(
+          isExpanded: true,
+          itemHeight: null,
+          icon: const Icon(Icons.keyboard_arrow_down_rounded),
+          value: value,
+          selectedItemBuilder: (context) => [
+            for (final item in items)
+              SizedBox(
+                height: _filterValueHeight,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _MatchFilterOption(
+                    title: item.title,
+                    details: item.details,
+                    selected: true,
+                  ),
+                ),
+              ),
+          ],
+          items: [
+            for (final item in items)
+              DropdownMenuItem<String?>(
+                value: item.id,
+                child: _MatchFilterOption(
+                  title: item.title,
+                  details: item.details,
+                ),
+              ),
+          ],
+          onChanged: onChanged,
+        ),
+      ),
+    );
+  }
+}
+
+class _MatchFilterOption extends StatelessWidget {
+  const _MatchFilterOption({
+    required this.title,
+    required this.details,
+    this.selected = false,
+  });
+
+  final String title;
+  final String? details;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+        if (!selected)
+          if (details case final detail?)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.calendar_month_outlined,
+                    size: 14,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+      ],
     );
   }
 }

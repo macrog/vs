@@ -204,6 +204,60 @@ void main() {
     expect(find.textContaining(S.statsLegend.first.$2), findsOneWidget);
   });
 
+  testWidgets('home match filter shows the full fixture and opponent', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(360, 1400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.load();
+    store.setLanguage(AppLanguage.en);
+    final team = store.addTeam(name: 'Home Team Academy');
+    final players = [
+      for (var number = 1; number <= 6; number++)
+        store.addPlayer(name: 'Player $number', number: number),
+    ];
+    for (final player in players) {
+      store.setTeamPlayer(team, player, member: true);
+    }
+    final match = store.startMatch(
+      team: team,
+      opponent: 'Visiting United',
+      settings: const MatchSettings(),
+      lineup: [for (final player in players) player.id],
+      firstServer: Side.them,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StoreScope(store: store, child: const DashboardScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(S.allCompletedMatches), findsOneWidget);
+    final teamField = find.ancestor(
+      of: find.text(S.team).first,
+      matching: find.byType(InputDecorator),
+    );
+    final matchField = find.ancestor(
+      of: find.text(S.filterMatch).first,
+      matching: find.byType(InputDecorator),
+    );
+    expect(tester.getSize(teamField).height, tester.getSize(matchField).height);
+
+    await tester.tap(find.text(S.allCompletedMatches));
+    await tester.pumpAndSettle();
+    expect(find.text(store.matchTitle(match)), findsOneWidget);
+    expect(find.textContaining(S.inProgress), findsOneWidget);
+    await tester.tap(find.text(store.matchTitle(match)));
+    await tester.pumpAndSettle();
+
+    expect(find.text(store.matchTitle(match)), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('teams screen matches each app theme', (tester) async {
     tester.view
       ..physicalSize = const Size(360, 800)
