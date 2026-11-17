@@ -141,7 +141,7 @@ void main() {
         (12, 22, 1, 3, 6, 25, 2),
       );
       expect((t.reception.total, t.reception.counts.join(',')), (8, '1,1,3,3'));
-      expect((t.pointsGiven, t.pointsReceived, t.substitutions), (5, 4, 1));
+      expect((t.pointsGiven, t.pointsReceived, t.substitutions), (6, 10, 1));
 
       final points = pointHistory(m, m.currentSet);
       expect(longestRuns(points), (us: 5, them: 3));

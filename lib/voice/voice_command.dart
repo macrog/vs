@@ -433,6 +433,10 @@ List<VoiceCommand> parseVoiceCommands(String text) {
           rating = n.number;
           said += ' ${n.word}';
           i++;
+        } else if (n != null && n.kind == _K.rating) {
+          rating = n.number;
+          said += ' ${n.word}';
+          i++;
         }
         final (p, heard) = player(said);
         commands.add(ReceptionCommand(heard, player: p, rating: rating));

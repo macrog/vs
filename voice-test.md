@@ -137,18 +137,20 @@ Open ⋮ › Statistics, or Matches › this match. **Whole match** and **Set 1*
 | Substitutions              | 1                                         |
 | Set duration               | Real elapsed time (first point → End set) |
 
-**Points we gave away (our errors): total 5**
+**Points we gave away: total 6**
 
 - Service errors: 2
 - Attack errors: 1
 - Reception errors: 1
 - Other errors: 1
+- Their ace: 1
 
-**Points the opponent gave us (their errors): total 4**
+**Points the opponent gave us: total 10**
 
 - Service errors: 1
 - Attack errors: 2
 - Other errors: 1
+- Our aces: 6
 
 The opponent's 10 points add up: 5 from our errors, plus 2 opponent kills, 1 opponent block, 1 opponent ace and 1 block out.
 
