@@ -16,6 +16,13 @@ enum PaidFeature {
       values.where((f) => f.productId == id).firstOrNull;
 }
 
+enum PremiumPurchaseIssue {
+  storeUnavailable,
+  productUnavailable,
+  purchaseNotStarted,
+  purchaseFailed,
+}
+
 /// Test builds (`--dart-define=FAKE_BILLING=true`) have every paid feature on.
 /// Release builds for the Play Store must not set it.
 const fakeBilling = bool.fromEnvironment('FAKE_BILLING');
@@ -35,34 +42,143 @@ class Entitlements extends ChangeNotifier {
   final _granted = <PaidFeature>{};
   final _owned = <PaidFeature>{};
   final _subscriptions = <StreamSubscription<Object?>>[];
+  ProductDetails? _premiumProduct;
+  PremiumPurchaseIssue? _purchaseIssue;
+  bool _loadingProduct = false;
+  bool _purchasePending = false;
   bool _closed = false;
 
   bool has(PaidFeature feature) =>
       fakeBilling || _granted.contains(feature) || _owned.contains(feature);
 
+  bool get purchaseSupported =>
+      _uid != null &&
+      !fakeBilling &&
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android;
+  String? get premiumPrice => _premiumProduct?.price;
+  bool get loadingProduct => _loadingProduct;
+  bool get purchasePending => _purchasePending;
+  PremiumPurchaseIssue? get purchaseIssue => _purchaseIssue;
+  bool get canBuyPremium =>
+      purchaseSupported && _premiumProduct != null && !has(PaidFeature.premium);
+
   Future<void> start() async {
     final uid = _uid;
     if (uid == null) return;
-    _subscriptions.add(FirebaseFirestore.instance
-        .collection('entitlements')
-        .doc(uid)
-        .snapshots()
-        .listen((doc) {
-      _granted
-        ..clear()
-        ..addAll(PaidFeature.values.where((f) => doc.data()?[f.name] == true));
-      _notify();
-    }, onError: (Object e) => debugPrint('Granted features unavailable: $e')));
+    _subscriptions.add(
+      FirebaseFirestore.instance
+          .collection('entitlements')
+          .doc(uid)
+          .snapshots()
+          .listen(
+            (doc) {
+              _granted
+                ..clear()
+                ..addAll(
+                  PaidFeature.values.where((f) => doc.data()?[f.name] == true),
+                );
+              _notify();
+            },
+            onError: (Object e) =>
+                debugPrint('Granted features unavailable: $e'),
+          ),
+    );
 
-    if (fakeBilling || kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    if (!purchaseSupported) return;
     final store = InAppPurchase.instance;
-    _subscriptions.add(store.purchaseStream.listen(_onPurchases,
-        onError: (Object e) => debugPrint('Google Play purchase updates failed: $e')));
+    _subscriptions.add(
+      store.purchaseStream.listen(
+        _onPurchases,
+        onError: (Object e) {
+          debugPrint('Google Play purchase updates failed: $e');
+          _purchasePending = false;
+          _purchaseIssue = PremiumPurchaseIssue.purchaseFailed;
+          _notify();
+        },
+      ),
+    );
+    await _loadPremiumProduct(store);
     try {
       // Owned purchases arrive on purchaseStream as "restored".
-      if (await store.isAvailable()) await store.restorePurchases();
+      await store.restorePurchases();
     } catch (e) {
-      debugPrint('Google Play billing unavailable: $e');
+      debugPrint('Could not restore Google Play purchases: $e');
+      _purchaseIssue = PremiumPurchaseIssue.purchaseFailed;
+      _notify();
+    }
+  }
+
+  Future<void> retryProductLookup() async {
+    if (!purchaseSupported || _loadingProduct) return;
+    final store = InAppPurchase.instance;
+    await _loadPremiumProduct(store);
+  }
+
+  Future<void> _loadPremiumProduct(InAppPurchase store) async {
+    _loadingProduct = true;
+    _purchaseIssue = null;
+    _notify();
+    try {
+      try {
+        if (!await store.isAvailable()) {
+          _purchaseIssue = PremiumPurchaseIssue.storeUnavailable;
+          return;
+        }
+      } catch (e) {
+        debugPrint('Google Play billing unavailable: $e');
+        _purchaseIssue = PremiumPurchaseIssue.storeUnavailable;
+        return;
+      }
+
+      try {
+        final response = await store.queryProductDetails({
+          PaidFeature.premium.productId,
+        });
+        if (response.error != null) {
+          debugPrint('Google Play product lookup failed: ${response.error}');
+          _purchaseIssue = PremiumPurchaseIssue.productUnavailable;
+        } else {
+          _premiumProduct = response.productDetails
+              .where((product) => product.id == PaidFeature.premium.productId)
+              .firstOrNull;
+          if (_premiumProduct == null) {
+            debugPrint(
+              'Google Play product not found: ${PaidFeature.premium.productId}',
+            );
+            _purchaseIssue = PremiumPurchaseIssue.productUnavailable;
+          }
+        }
+      } catch (e) {
+        debugPrint('Google Play product lookup failed: $e');
+        _purchaseIssue = PremiumPurchaseIssue.productUnavailable;
+      }
+    } finally {
+      _loadingProduct = false;
+      _notify();
+    }
+  }
+
+  Future<void> buyPremium() async {
+    final product = _premiumProduct;
+    if (!canBuyPremium || product == null || _purchasePending) return;
+    _purchaseIssue = null;
+    _purchasePending = true;
+    _notify();
+    try {
+      final started = await InAppPurchase.instance.buyNonConsumable(
+        purchaseParam: PurchaseParam(productDetails: product),
+      );
+      if (!started) {
+        _purchasePending = false;
+        _purchaseIssue = PremiumPurchaseIssue.purchaseNotStarted;
+        _notify();
+      }
+    } catch (e) {
+      debugPrint('Could not start Google Play purchase: $e');
+      _purchasePending = false;
+      _purchaseIssue = PremiumPurchaseIssue.purchaseNotStarted;
+      _notify();
     }
   }
 
@@ -70,13 +186,34 @@ class Entitlements extends ChangeNotifier {
     for (final p in purchases) {
       final feature = PaidFeature.byProductId(p.productID);
       if (feature != null &&
-          (p.status == PurchaseStatus.purchased || p.status == PurchaseStatus.restored)) {
+          (p.status == PurchaseStatus.purchased ||
+              p.status == PurchaseStatus.restored)) {
         _owned.add(feature);
+        _purchasePending = false;
+        _purchaseIssue = null;
+      } else if (p.status == PurchaseStatus.pending) {
+        _purchasePending = true;
+      } else if (p.status == PurchaseStatus.error) {
+        debugPrint('Google Play purchase failed: ${p.error}');
+        _purchasePending = false;
+        _purchaseIssue = PremiumPurchaseIssue.purchaseFailed;
+      } else if (p.status == PurchaseStatus.canceled) {
+        _purchasePending = false;
       }
       // Google Play refunds purchases that aren't acknowledged within three days.
-      if (p.pendingCompletePurchase) unawaited(InAppPurchase.instance.completePurchase(p));
+      if (p.pendingCompletePurchase) {
+        unawaited(_completePurchase(p));
+      }
     }
     _notify();
+  }
+
+  Future<void> _completePurchase(PurchaseDetails purchase) async {
+    try {
+      await InAppPurchase.instance.completePurchase(purchase);
+    } catch (e) {
+      debugPrint('Could not acknowledge Google Play purchase: $e');
+    }
   }
 
   void _notify() {

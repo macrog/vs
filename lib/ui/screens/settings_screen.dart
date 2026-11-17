@@ -243,7 +243,7 @@ class SettingsScreen extends StatelessWidget {
             ),
           ],
           SectionTitle(S.premium),
-          _PremiumCard(active: store.premium),
+          _PremiumCard(store: store),
           SectionTitle(S.categories),
           Text(S.categoriesHint, style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 8),
@@ -280,17 +280,27 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// What premium includes and whether this account has it. Information only.
+/// What Premium includes and whether this account has it.
 class _PremiumCard extends StatelessWidget {
-  const _PremiumCard({required this.active});
+  const _PremiumCard({required this.store});
 
-  final bool active;
+  final AppStore store;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final text = theme.textTheme;
     final scheme = theme.colorScheme;
+    final active = store.premium;
+    final price = store.premiumPrice;
+    final benefits = <({IconData icon, String label})>[
+      if (voiceSupported) (icon: Icons.mic_none, label: S.premiumVoice),
+      (icon: Icons.show_chart, label: S.premiumProgress),
+      (
+        icon: Icons.groups_outlined,
+        label: S.premiumTeams(AppStore.freeTeams, AppStore.freePlayersPerTeam),
+      ),
+    ];
     Widget benefit(IconData icon, String label) => Padding(
           padding: const EdgeInsets.only(top: 12),
           child: Row(
@@ -318,10 +328,61 @@ class _PremiumCard extends StatelessWidget {
                 Text(active ? S.premiumActive : S.premiumInactive, style: text.labelLarge),
               ],
             ),
-            if (voiceSupported) benefit(Icons.mic_none, S.premiumVoice),
-            benefit(Icons.show_chart, S.premiumProgress),
-            benefit(Icons.groups_outlined,
-                S.premiumTeams(AppStore.freeTeams, AppStore.freePlayersPerTeam)),
+            for (final item in benefits) benefit(item.icon, item.label),
+            if (!active && store.premiumPurchaseSupported) ...[
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed:
+                      store.canBuyPremium && !store.premiumPurchasePending
+                      ? store.buyPremium
+                      : null,
+                  icon: store.premiumPurchasePending
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.shopping_bag_outlined),
+                  label: Text(
+                    price != null
+                        ? S.premiumBuy(price)
+                        : store.loadingPremiumProduct
+                        ? S.premiumLoadingPrice
+                        : S.premiumPriceUnavailable,
+                  ),
+                ),
+              ),
+              if (store.premiumPurchasePending)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(S.premiumPurchasePending, style: text.bodySmall),
+                ),
+              if (store.premiumPurchaseIssue case final issue?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(switch (issue) {
+                    PremiumPurchaseIssue.storeUnavailable =>
+                      S.premiumStoreUnavailable,
+                    PremiumPurchaseIssue.productUnavailable =>
+                      S.premiumProductUnavailable,
+                    PremiumPurchaseIssue.purchaseNotStarted =>
+                      S.premiumPurchaseNotStarted,
+                    PremiumPurchaseIssue.purchaseFailed =>
+                      S.premiumPurchaseFailed,
+                  }, style: text.bodySmall?.copyWith(color: scheme.error)),
+                ),
+              if (price == null && store.premiumPurchaseIssue != null)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton(
+                    onPressed: store.loadingPremiumProduct
+                        ? null
+                        : store.retryPremiumProductLookup,
+                    child: Text(S.premiumRetry),
+                  ),
+                ),
+            ],
             if (active && fakeBilling) ...[
               const SizedBox(height: 12),
               Text(S.premiumTestBuild, style: text.bodySmall),
