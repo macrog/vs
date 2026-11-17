@@ -348,6 +348,7 @@ void main() {
     final (store, m) = await newMatch(firstServer: Side.us);
     final rot = store.stateOf(m).rotation;
     final server = rot.first;
+    store.recordPoint(m, PointType.serviceAce, playerIds: [server]);
     store.recordPoint(m, PointType.serviceError);
     store.recordPoint(m, PointType.oppServiceError);
     store.recordPoint(m, PointType.attackError, playerIds: [rot[3]]);
@@ -358,14 +359,15 @@ void main() {
 
     final t = computeStats([m]).team;
     expect(t.pointsGiven, 3);
-    expect(t.pointsReceived, 3);
+    expect(t.pointsReceived, 4);
+    expect(t.aces, 1);
     expect(t.otherErrors, 1);
     expect(
       computeStats([m], setNumber: m.currentSet.number).team.otherErrors,
       1,
     );
 
-    expect(m.events.where((e) => e.involves(server)).length, 1);
+    expect(m.events.where((e) => e.involves(server)).length, 2);
     expect(
       m.events.where((e) => e.involves(rot[3])).single.pointType,
       PointType.attackError,
@@ -770,6 +772,19 @@ void main() {
     expect(report.team.reception.counts[0], 2);
     expect(report.player(rotation[4]).receptionErrors, 1);
     expect(report.player(store.stateOf(second).rotation[3]).receptionErrors, 1);
+  });
+
+  test('opponent aces are separate from our reception errors', () async {
+    final (store, match) = await newMatch(firstServer: Side.them);
+    final receiver = store.stateOf(match).rotation[4];
+    store.recordReception(match, receiver, 0);
+    store.recordPoint(match, PointType.oppServiceAce);
+
+    final team = computeStats([match]).team;
+    expect(team.receptionErrors, 1);
+    expect(team.oppAces, 1);
+    expect(team.pointsGiven, 2);
+    expect(team.reception.counts[0], 1);
   });
 
   test('reception then rally outcome; serves credited to position 1', () async {

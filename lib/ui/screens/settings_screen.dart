@@ -319,6 +319,7 @@ class _PremiumCard extends StatelessWidget {
               ],
             ),
             if (voiceSupported) benefit(Icons.mic_none, S.premiumVoice),
+            benefit(Icons.show_chart, S.premiumProgress),
             benefit(Icons.groups_outlined,
                 S.premiumTeams(AppStore.freeTeams, AppStore.freePlayersPerTeam)),
             if (active && fakeBilling) ...[

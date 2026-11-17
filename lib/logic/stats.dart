@@ -24,7 +24,8 @@ class ReceptionStats {
   double? get qualityPct => total == 0 ? null : sum * 100 / (3 * total);
 
   /// Average reception rating weighted by the square root of reception volume.
-  double? get contributionScore => total == 0 ? null : sum / total * math.sqrt(total);
+  double? get contributionScore =>
+      total == 0 ? null : sum / total * math.sqrt(total);
 }
 
 /// Kills, attack errors and in-play attempts all count as attacks.
@@ -37,7 +38,8 @@ mixin AttackStats {
   double? get killPct => attacks == 0 ? null : kills * 100 / attacks;
 
   /// Attack kill rate weighted by the square root of attack volume.
-  double? get attackContributionScore => attacks == 0 ? null : kills / attacks * math.sqrt(attacks);
+  double? get attackContributionScore =>
+      attacks == 0 ? null : kills / attacks * math.sqrt(attacks);
 }
 
 class PlayerStats with AttackStats {
@@ -55,13 +57,17 @@ class PlayerStats with AttackStats {
       totalRallies == 0 ? null : ralliesPlayed * 100 / totalRallies;
 
   /// (aces − service errors) ÷ serves; positive means more aces than errors.
-  double? get serveEfficiencyPct => serves == 0 ? null : (aces - serviceErrors) * 100 / serves;
+  double? get serveEfficiencyPct =>
+      serves == 0 ? null : (aces - serviceErrors) * 100 / serves;
 
   /// Points won directly by the player; each blocker gets the block point.
   int get points => kills + blocks + aces;
 }
 
-double? averagePlayerMetric(Iterable<PlayerStats> players, double? Function(PlayerStats) metric) {
+double? averagePlayerMetric(
+  Iterable<PlayerStats> players,
+  double? Function(PlayerStats) metric,
+) {
   var total = 0.0;
   var count = 0;
   for (final player in players) {
@@ -84,6 +90,7 @@ class TeamStats with AttackStats {
   int totalRallies = 0;
   int blocks = 0;
   int aces = 0;
+  int oppAces = 0;
   int serves = 0;
   int serviceErrors = 0;
   int receptionErrors = 0;
@@ -96,13 +103,16 @@ class TeamStats with AttackStats {
   int oppOtherErrors = 0;
 
   /// (team aces − team service errors) ÷ team serves.
-  double? get serveEfficiencyPct => serves == 0 ? null : (aces - serviceErrors) * 100 / serves;
+  double? get serveEfficiencyPct =>
+      serves == 0 ? null : (aces - serviceErrors) * 100 / serves;
 
-  /// Points handed to the opponent through our own errors.
-  int get pointsGiven => serviceErrors + attackErrors + receptionErrors + otherErrors;
+  /// Points handed to the opponent through errors and their service aces.
+  int get pointsGiven =>
+      serviceErrors + attackErrors + receptionErrors + oppAces + otherErrors;
 
-  /// Points the opponent handed to us through their errors.
-  int get pointsReceived => oppServiceErrors + oppAttackErrors + oppOtherErrors;
+  /// Points the opponent handed to us through errors, including our service aces.
+  int get pointsReceived =>
+      oppServiceErrors + oppAttackErrors + oppOtherErrors + aces;
 }
 
 class StatsReport {
@@ -159,7 +169,9 @@ StatsReport computeStats(Iterable<VolleyMatch> matches, {int? setNumber}) {
       final rating = e.receptionRating;
       if (rating != null) {
         t.reception.add(rating);
-        if (e.playerIds.isNotEmpty) r._mut(e.playerIds.first).reception.add(rating);
+        if (e.playerIds.isNotEmpty) {
+          r._mut(e.playerIds.first).reception.add(rating);
+        }
       }
 
       switch (e.pointType) {
@@ -177,6 +189,8 @@ StatsReport computeStats(Iterable<VolleyMatch> matches, {int? setNumber}) {
           t.aces++;
           final p = e.playerIds.firstOrNull ?? server;
           if (p != null) r._mut(p).aces++;
+        case PointType.oppServiceAce:
+          t.oppAces++;
         case PointType.serviceError:
           t.serviceErrors++;
           final p = e.playerIds.firstOrNull ?? server;

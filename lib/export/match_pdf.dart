@@ -21,7 +21,8 @@ const _line = PdfColor.fromInt(0xFFCAC4D0);
 const _tile = PdfColor.fromInt(0xFFF3EDF7);
 
 /// PDFs always use the standard palette, whatever theme is active in the app.
-PdfColor _pdfColor(Side? side) => PdfColor.fromInt(StatColors.standard.side(side).toARGB32());
+PdfColor _pdfColor(Side? side) =>
+    PdfColor.fromInt(StatColors.standard.side(side).toARGB32());
 
 pw.Widget _pdfCardMarker(CardType type, Side side) {
   const yellow = PdfColor.fromInt(0xFFD59A00);
@@ -38,7 +39,9 @@ pw.Widget _pdfCardMarker(CardType type, Side side) {
         pw.Container(
           width: 6,
           height: 9,
-          margin: pw.EdgeInsets.only(right: type == CardType.expulsion && i == 0 ? 1.5 : 0),
+          margin: pw.EdgeInsets.only(
+            right: type == CardType.expulsion && i == 0 ? 1.5 : 0,
+          ),
           decoration: pw.BoxDecoration(
             color: color,
             border: type == CardType.disqualification
@@ -79,9 +82,17 @@ pw.Widget _pdfTimeoutMarker(Side side) => pw.SizedBox(
 );
 
 /// Statistics of the whole match, or only of set [setNumber], as an A4 PDF.
-Future<Uint8List> buildMatchPdf(AppStore store, VolleyMatch m, {int? setNumber}) async {
-  final regular = pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Regular.ttf'));
-  final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Bold.ttf'));
+Future<Uint8List> buildMatchPdf(
+  AppStore store,
+  VolleyMatch m, {
+  int? setNumber,
+}) async {
+  final regular = pw.Font.ttf(
+    await rootBundle.load('assets/fonts/Roboto-Regular.ttf'),
+  );
+  final bold = pw.Font.ttf(
+    await rootBundle.load('assets/fonts/Roboto-Bold.ttf'),
+  );
 
   final teamName = store.teamName(m);
   final sets = setsWon(m);
@@ -90,8 +101,9 @@ Future<Uint8List> buildMatchPdf(AppStore store, VolleyMatch m, {int? setNumber})
   final selected = results.where((r) => r.set.number == setNumber).firstOrNull;
   final report = computeStats([m], setNumber: setNumber);
   final participants = m.participantIds(setNumber);
-  final players = store.club.players.where((p) => participants.contains(p.id)).toList()
-    ..sort((a, b) => a.number.compareTo(b.number));
+  final players =
+      store.club.players.where((p) => participants.contains(p.id)).toList()
+        ..sort((a, b) => a.number.compareTo(b.number));
   final s = m.settings;
 
   final status = !m.isCompleted
@@ -151,7 +163,11 @@ Future<Uint8List> buildMatchPdf(AppStore store, VolleyMatch m, {int? setNumber})
         pw.Text(
           '${store.homeTeamName(m)}  ${displayedSets.home} – '
           '${displayedSets.away}  ${store.awayTeamName(m)}',
-          style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: _ink),
+          style: pw.TextStyle(
+            fontSize: 20,
+            fontWeight: pw.FontWeight.bold,
+            color: _ink,
+          ),
         ),
         pw.SizedBox(height: 2),
         pw.Text(
@@ -180,7 +196,8 @@ Future<Uint8List> buildMatchPdf(AppStore store, VolleyMatch m, {int? setNumber})
         ),
         _section(S.teamStats),
         _statGrid([
-          if (selected != null) (S.setDuration, fmtMinutes(setDuration(m, selected.set))),
+          if (selected != null)
+            (S.setDuration, fmtMinutes(setDuration(m, selected.set))),
           ...teamStatItems(report.team, includeMatches: false),
           (S.substitutions, '${report.team.substitutions}'),
         ]),
@@ -189,7 +206,10 @@ Future<Uint8List> buildMatchPdf(AppStore store, VolleyMatch m, {int? setNumber})
           (S.totalFreePoints, '${report.team.pointsGiven}'),
           (S.serviceErrors, '${report.team.serviceErrors}'),
           (S.attackErrors, '${report.team.attackErrors}'),
-          (S.receptionErrors, '${report.team.receptionErrors}'),
+          (
+            S.receptionErrors,
+            '${report.team.receptionErrors} + ${report.team.oppAces}',
+          ),
           (S.otherErrors, '${report.team.otherErrors}'),
         ]),
         _section(S.pointsReceivedTitle),
@@ -197,6 +217,7 @@ Future<Uint8List> buildMatchPdf(AppStore store, VolleyMatch m, {int? setNumber})
           (S.totalFreePoints, '${report.team.pointsReceived}'),
           (S.serviceErrors, '${report.team.oppServiceErrors}'),
           (S.attackErrors, '${report.team.oppAttackErrors}'),
+          (S.receptionErrors, '${report.team.aces}'),
           (S.otherErrors, '${report.team.oppOtherErrors}'),
         ]),
         if (selected == null && results.length > 1) ...[
@@ -348,7 +369,11 @@ pw.Widget _section(String title) => pw.Padding(
   padding: const pw.EdgeInsets.only(top: 16, bottom: 6),
   child: pw.Text(
     title,
-    style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: _ink),
+    style: pw.TextStyle(
+      fontSize: 12,
+      fontWeight: pw.FontWeight.bold,
+      color: _ink,
+    ),
   ),
 );
 
@@ -373,9 +398,16 @@ pw.Widget _statGrid(List<(String, String)> items) => pw.LayoutBuilder(
               children: [
                 pw.Text(
                   value,
-                  style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: _ink),
+                  style: pw.TextStyle(
+                    fontSize: 14,
+                    fontWeight: pw.FontWeight.bold,
+                    color: _ink,
+                  ),
                 ),
-                pw.Text(label, style: const pw.TextStyle(fontSize: 7.5, color: _muted)),
+                pw.Text(
+                  label,
+                  style: const pw.TextStyle(fontSize: 7.5, color: _muted),
+                ),
               ],
             ),
           ),
@@ -401,7 +433,10 @@ pw.Widget _pointStrip(
   if (points.isEmpty && timeouts.isEmpty && cards.isEmpty) {
     return pw.Padding(
       padding: const pw.EdgeInsets.fromLTRB(3, 4, 0, 10),
-      child: pw.Text(S.noEvents, style: const pw.TextStyle(fontSize: 7, color: _muted)),
+      child: pw.Text(
+        S.noEvents,
+        style: const pw.TextStyle(fontSize: 7, color: _muted),
+      ),
     );
   }
 
@@ -431,7 +466,11 @@ pw.Widget _pointStrip(
     child: pw.Text(
       text,
       maxLines: 1,
-      style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold, color: _pdfColor(side)),
+      style: pw.TextStyle(
+        fontSize: 7,
+        fontWeight: pw.FontWeight.bold,
+        color: _pdfColor(side),
+      ),
     ),
   );
 
@@ -468,7 +507,9 @@ pw.Widget _pointStrip(
                     entries[i].timeout != null &&
                     entries[i].timeout!.side == side)
                   _pdfTimeoutMarker(entries[i].timeout!.side),
-                if (i < historyLength && entries[i].card != null && entries[i].card!.side == side)
+                if (i < historyLength &&
+                    entries[i].card != null &&
+                    entries[i].card!.side == side)
                   _pdfCardMarker(entries[i].card!.type, side),
               ],
             ),
@@ -494,15 +535,22 @@ pw.Widget _pointStrip(
                   padding: const pw.EdgeInsets.only(right: 4),
                   margin: const pw.EdgeInsets.only(right: 2),
                   decoration: const pw.BoxDecoration(
-                    border: pw.Border(right: pw.BorderSide(color: _line, width: 0.5)),
+                    border: pw.Border(
+                      right: pw.BorderSide(color: _line, width: 0.5),
+                    ),
                   ),
                   child: pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [name(Side.us, teamName), name(Side.them, opponent)],
+                    children: [
+                      name(Side.us, teamName),
+                      name(Side.them, opponent),
+                    ],
                   ),
                 ),
                 pw.Expanded(
-                  child: pw.Column(children: [cells(Side.us, from), cells(Side.them, from)]),
+                  child: pw.Column(
+                    children: [cells(Side.us, from), cells(Side.them, from)],
+                  ),
                 ),
               ],
             ),
@@ -532,14 +580,25 @@ pw.Widget _table({
   headerCount: showHeaders ? 1 : 0,
   data: rows,
   textStyleBuilder: textStyleBuilder,
-  defaultColumnWidth: equalColumns ? const pw.FlexColumnWidth() : const pw.IntrinsicColumnWidth(),
-  border: const pw.TableBorder(horizontalInside: pw.BorderSide(color: _line, width: 0.5)),
+  defaultColumnWidth: equalColumns
+      ? const pw.FlexColumnWidth()
+      : const pw.IntrinsicColumnWidth(),
+  border: const pw.TableBorder(
+    horizontalInside: pw.BorderSide(color: _line, width: 0.5),
+  ),
   headerDecoration: const pw.BoxDecoration(color: _tile),
-  headerStyle: pw.TextStyle(fontSize: fontSize, fontWeight: pw.FontWeight.bold, color: _ink),
+  headerStyle: pw.TextStyle(
+    fontSize: fontSize,
+    fontWeight: pw.FontWeight.bold,
+    color: _ink,
+  ),
   cellStyle: pw.TextStyle(fontSize: fontSize, color: _ink),
   cellPadding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 4),
   headerPadding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 4),
-  cellAlignments: {for (var i = textColumns; i < headers.length; i++) i: pw.Alignment.centerRight},
+  cellAlignments: {
+    for (var i = textColumns; i < headers.length; i++)
+      i: pw.Alignment.centerRight,
+  },
   headerAlignments: {
     for (var i = 0; i < headers.length; i++)
       i: i < textColumns ? pw.Alignment.centerLeft : pw.Alignment.centerRight,
@@ -547,14 +606,20 @@ pw.Widget _table({
 );
 
 String matchPdfFileName(AppStore store, VolleyMatch m, {int? setNumber}) {
-  String clean(String s) => s.replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), '_');
+  String clean(String s) =>
+      s.replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), '_');
   final scope = setNumber == null ? '' : '_set$setNumber';
   return '${clean(store.homeTeamName(m))}_vs_${clean(store.awayTeamName(m))}_'
       '${fmtDate(m.createdAt)}$scope.pdf';
 }
 
 /// Opens the system share sheet (WhatsApp, email, files…) with the PDF attached.
-Future<void> shareMatchPdf(AppStore store, VolleyMatch m, {int? setNumber, Rect? origin}) async {
+Future<void> shareMatchPdf(
+  AppStore store,
+  VolleyMatch m, {
+  int? setNumber,
+  Rect? origin,
+}) async {
   final bytes = await buildMatchPdf(store, m, setNumber: setNumber);
   final name = matchPdfFileName(store, m, setNumber: setNumber);
   final sets = setsWon(m);

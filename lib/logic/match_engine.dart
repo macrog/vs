@@ -324,8 +324,9 @@ Side? matchWinner(VolleyMatch m) {
   final w = setsWon(m);
   if (w.us >= m.setsToWin) return Side.us;
   if (w.them >= m.setsToWin) return Side.them;
-  if (m.isCompleted && w.us != w.them)
+  if (m.isCompleted && w.us != w.them) {
     return w.us > w.them ? Side.us : Side.them;
+  }
   return null;
 }
 

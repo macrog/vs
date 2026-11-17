@@ -22,12 +22,18 @@ class SectionTitle extends StatelessWidget {
 
 /// Responsive grid of label/value summary cards.
 class StatGrid extends StatelessWidget {
-  const StatGrid(this.items, {super.key, this.valueColors = const {}});
+  const StatGrid(
+    this.items, {
+    super.key,
+    this.valueColors = const {},
+    this.badges = const {},
+  });
 
   final List<(String label, String value)> items;
 
   /// Optional value colour per label.
   final Map<String, Color> valueColors;
+  final Map<String, String> badges;
 
   @override
   Widget build(BuildContext context) {
@@ -50,12 +56,46 @@ class StatGrid extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          value,
-                          style: text.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: valueColors[label],
-                          ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                value,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: valueColors[label],
+                                ),
+                              ),
+                            ),
+                            if (badges[label] case final badge?)
+                              Tooltip(
+                                message: label == S.kills ? S.killPct : label,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .secondaryContainer,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 3,
+                                    ),
+                                    child: Text(
+                                      badge,
+                                      style: text.labelSmall?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSecondaryContainer,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                         Text(label, style: text.bodySmall),
                       ],
@@ -70,7 +110,12 @@ class StatGrid extends StatelessWidget {
   }
 }
 
-List<(String, String)> teamStatItems(TeamStats t, {bool includeMatches = true}) => [
+List<(String, String)> teamStatItems(
+  TeamStats t, {
+  bool includeMatches = true,
+  bool includeReception = true,
+  bool includeKillPct = true,
+}) => [
   if (includeMatches) ...[
     (S.matchesPlayed, '${t.matchesPlayed}'),
     (S.matchesWL, '${t.matchesWon}–${t.matchesLost}'),
@@ -80,17 +125,160 @@ List<(String, String)> teamStatItems(TeamStats t, {bool includeMatches = true}) 
   (S.kills, '${t.kills}'),
   (S.attacks, '${t.attacks}'),
   (S.attackErrors, '${t.attackErrors}'),
-  (S.killPct, fmtPct(t.killPct)),
+  if (includeKillPct) (S.killPct, fmtPct(t.killPct)),
   (S.blocks, '${t.blocks}'),
   (S.aces, '${t.aces}'),
   (S.serviceErrors, '${t.serviceErrors}'),
-  (S.receptionErrors, '${t.receptionErrors}'),
-  (S.receptions, '${t.reception.total}'),
-  (S.positivePct, fmtPct(t.reception.positivePct)),
-  (S.perfectPct, fmtPct(t.reception.perfectPct)),
-  (S.avgRating, fmtAvg(t.reception.average)),
-  (S.qualityPct, fmtPct(t.reception.qualityPct)),
+  if (includeReception) ...[
+    (S.receptionErrors, '${t.receptionErrors}'),
+    (S.receptions, '${t.reception.total}'),
+    (S.positivePct, fmtPct(t.reception.positivePct)),
+    (S.perfectPct, fmtPct(t.reception.perfectPct)),
+    (S.avgRating, fmtAvg(t.reception.average)),
+    (S.qualityPct, fmtPct(t.reception.qualityPct)),
+  ],
 ];
+
+class ReceptionBreakdownCard extends StatelessWidget {
+  const ReceptionBreakdownCard(this.reception, {super.key});
+
+  final ReceptionStats reception;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final colors = StatColors.of(context);
+    final errorPct = reception.total == 0
+        ? null
+        : reception.errors * 100 / reception.total;
+    final metrics = <(String, String, String, Color)>[
+      (
+        S.perfectPct,
+        fmtPct(reception.perfectPct),
+        '(${reception.perfect})',
+        colors.attack,
+      ),
+      (
+        S.positivePct,
+        fmtPct(reception.positivePct),
+        '(${reception.positive})',
+        colors.us,
+      ),
+      (
+        S.receptionRatingErrors,
+        fmtPct(errorPct),
+        '(${reception.errors})',
+        colors.them,
+      ),
+      (
+        S.averageReception,
+        fmtAvg(reception.average),
+        S.receptionRatingScale,
+        theme.colorScheme.onSurface,
+      ),
+    ];
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 5,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: scheme.secondary,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    S.receptionQualityBreakdown,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Chip(
+                  label: Text('${reception.total} ${S.totalFreePoints}'),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 420 ? 4 : 2;
+                final width =
+                    (constraints.maxWidth - (columns - 1) * 8) / columns;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (label, value, detail, color) in metrics)
+                      SizedBox(
+                        width: width,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerLow,
+                            border: Border.all(
+                              color: scheme.outlineVariant.withValues(
+                                alpha: 0.7,
+                              ),
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 12,
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  value,
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    color: color,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  detail,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  label,
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// Points given away through errors, by us and by the opponent.
 class FreePointsSections extends StatelessWidget {
@@ -109,10 +297,10 @@ class FreePointsSections extends StatelessWidget {
           total: team.pointsGiven,
           color: StatColors.of(context).them,
           rows: [
-            (S.serviceErrors, team.serviceErrors),
-            (S.attackErrors, team.attackErrors),
-            (S.receptionErrors, team.receptionErrors),
-            (S.otherErrors, team.otherErrors),
+            (S.serviceErrors, '${team.serviceErrors}'),
+            (S.attackErrors, '${team.attackErrors}'),
+            (S.receptionErrors, '${team.receptionErrors} + ${team.oppAces}'),
+            (S.otherErrors, '${team.otherErrors}'),
           ],
         ),
         const SizedBox(height: 12),
@@ -121,11 +309,224 @@ class FreePointsSections extends StatelessWidget {
           total: team.pointsReceived,
           color: StatColors.of(context).us,
           rows: [
-            (S.serviceErrors, team.oppServiceErrors),
-            (S.attackErrors, team.oppAttackErrors),
-            (S.otherErrors, team.oppOtherErrors),
+            (S.serviceErrors, '${team.oppServiceErrors}'),
+            (S.attackErrors, '${team.oppAttackErrors}'),
+            (S.receptionErrors, '${team.aces}'),
+            (S.otherErrors, '${team.oppOtherErrors}'),
           ],
         ),
+      ],
+    );
+  }
+}
+
+class FreePointsComparisonCard extends StatelessWidget {
+  const FreePointsComparisonCard(this.team, {super.key});
+
+  final TeamStats team;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = StatColors.of(context);
+    final total = team.pointsGiven + team.pointsReceived;
+    final ourShare = total == 0 ? 0.0 : team.pointsGiven * 100 / total;
+    final theirShare = total == 0 ? 0.0 : team.pointsReceived * 100 / total;
+    final rows = <(String, int, int?)>[
+      (S.serviceErrors, team.serviceErrors, team.oppServiceErrors),
+      (S.attackErrors, team.attackErrors, team.oppAttackErrors),
+      (S.otherErrors, team.otherErrors, team.oppOtherErrors),
+      (S.receptionErrors, team.receptionErrors, team.aces),
+    ];
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _ErrorTotal(
+                    label: S.ourErrors,
+                    total: team.pointsGiven,
+                    share: ourShare,
+                    color: colors.them,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _ErrorTotal(
+                    label: S.theirErrors,
+                    total: team.pointsReceived,
+                    share: theirShare,
+                    color: colors.us,
+                    alignEnd: true,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Semantics(
+              label:
+                  '${S.ourErrors} ${ourShare.toStringAsFixed(1)}%, '
+                  '${S.theirErrors} ${theirShare.toStringAsFixed(1)}%',
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
+                  height: 10,
+                  child: total == 0
+                      ? ColoredBox(
+                          color: theme.colorScheme.surfaceContainerHighest,
+                        )
+                      : Row(
+                          children: [
+                            if (team.pointsGiven > 0)
+                              Expanded(
+                                flex: team.pointsGiven,
+                                child: ColoredBox(color: colors.them),
+                              ),
+                            if (team.pointsReceived > 0)
+                              Expanded(
+                                flex: team.pointsReceived,
+                                child: ColoredBox(color: colors.us),
+                              ),
+                          ],
+                        ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Divider(height: 1, color: theme.colorScheme.outlineVariant),
+            for (final (index, (label, ourValue, theirValue)) in rows.indexed)
+              _ErrorComparisonRow(
+                label: label,
+                ourValue: label == S.receptionErrors
+                    ? '$ourValue + ${team.oppAces}'
+                    : '$ourValue',
+                theirValue: theirValue,
+                ourColor: colors.them,
+                theirColor: colors.us,
+                showDivider: index < rows.length - 1,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorTotal extends StatelessWidget {
+  const _ErrorTotal({
+    required this.label,
+    required this.total,
+    required this.share,
+    required this.color,
+    this.alignEnd = false,
+  });
+
+  final String label;
+  final int total;
+  final double share;
+  final Color color;
+  final bool alignEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: alignEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: alignEnd ? TextAlign.end : TextAlign.start,
+          style: text.bodySmall,
+        ),
+        Text(
+          '$total · ${share.toStringAsFixed(1)}%',
+          style: text.titleLarge?.copyWith(
+            color: color,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ErrorComparisonRow extends StatelessWidget {
+  const _ErrorComparisonRow({
+    required this.label,
+    required this.ourValue,
+    required this.theirValue,
+    required this.ourColor,
+    required this.theirColor,
+    required this.showDivider,
+  });
+
+  final String label;
+  final String ourValue;
+  final int? theirValue;
+  final Color ourColor;
+  final Color theirColor;
+  final bool showDivider;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: Text(
+                  ourValue,
+                  textAlign: TextAlign.right,
+                  style: text.bodyMedium?.copyWith(
+                    color: ourColor,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 4,
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: text.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: Text(
+                  theirValue?.toString() ?? S.dash,
+                  textAlign: TextAlign.left,
+                  style: text.bodyMedium?.copyWith(
+                    color: theirValue == null
+                        ? theme.colorScheme.onSurfaceVariant
+                        : theirColor,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (showDivider)
+          Divider(height: 1, color: theme.colorScheme.outlineVariant),
       ],
     );
   }
@@ -142,7 +543,7 @@ class _FreePointsCard extends StatelessWidget {
   final String title;
   final int total;
   final Color color;
-  final List<(String, int)> rows;
+  final List<(String, String)> rows;
 
   @override
   Widget build(BuildContext context) {
@@ -155,7 +556,10 @@ class _FreePointsCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(title, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+            Text(
+              title,
+              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+            ),
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -181,8 +585,10 @@ class _FreePointsCard extends StatelessWidget {
                     Expanded(child: Text(rows[i].$1, style: text.bodyMedium)),
                     const SizedBox(width: 16),
                     Text(
-                      '${rows[i].$2}',
-                      style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                      rows[i].$2,
+                      style: text.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
@@ -213,7 +619,10 @@ class ServeEfficiencyText extends StatelessWidget {
     final color = serveEfficiencyColor(context, value);
     return Text(
       fmtPct(value),
-      style: TextStyle(color: color, fontWeight: color == null ? null : FontWeight.w600),
+      style: TextStyle(
+        color: color,
+        fontWeight: color == null ? null : FontWeight.w600,
+      ),
     );
   }
 }
@@ -234,7 +643,10 @@ List<_StatColumn> _statColumns(int teamOtherErrors, int totalRallies) {
     (
       label: S.colPts,
       value: (s) => s.points,
-      cell: (s) => Text('${s.points}', style: const TextStyle(fontWeight: FontWeight.bold)),
+      cell: (s) => Text(
+        '${s.points}',
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      ),
     ),
     count(S.colK, (s) => s.kills),
     count(S.colAtt, (s) => s.attacks),
@@ -270,14 +682,23 @@ List<_StatColumn> _statColumns(int teamOtherErrors, int totalRallies) {
       cell: (s) => Text(fmtAvg(s.reception.contributionScore)),
     ),
     count(S.colOE, (s) => s.otherErrors),
-    pct(S.colOEPct, (s) => teamOtherErrors == 0 ? null : s.otherErrors * 100 / teamOtherErrors),
+    pct(
+      S.colOEPct,
+      (s) =>
+          teamOtherErrors == 0 ? null : s.otherErrors * 100 / teamOtherErrors,
+    ),
     pct(S.colInv, (s) => s.involvementPct(totalRallies)),
   ];
 }
 
 /// Tap a header to sort ascending, tap again for descending.
 class PlayerStatsTable extends StatefulWidget {
-  const PlayerStatsTable({super.key, required this.players, required this.report, this.onTap});
+  const PlayerStatsTable({
+    super.key,
+    required this.players,
+    required this.report,
+    this.onTap,
+  });
 
   final List<Player> players;
   final StatsReport report;
@@ -302,7 +723,9 @@ class _PlayerStatsTableState extends State<PlayerStatsTable> {
     final players = [...widget.players];
     final col = _sortColumn;
     if (col == null) return players;
-    num? key(Player p) => col == 0 ? p.number : columns[col - 1].value(widget.report.player(p.id));
+    num? key(Player p) => col == 0
+        ? p.number
+        : columns[col - 1].value(widget.report.player(p.id));
     players.sort((a, b) {
       final ka = key(a), kb = key(b);
       if (ka == null || kb == null) {
@@ -320,9 +743,13 @@ class _PlayerStatsTableState extends State<PlayerStatsTable> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final onTap = widget.onTap;
-    final columns = _statColumns(widget.report.team.otherErrors, widget.report.team.totalRallies);
+    final columns = _statColumns(
+      widget.report.team.otherErrors,
+      widget.report.team.totalRallies,
+    );
     final players = _sorted(columns);
-    ValueChanged<bool?>? select(Player p) => onTap == null ? null : (_) => onTap(p);
+    ValueChanged<bool?>? select(Player p) =>
+        onTap == null ? null : (_) => onTap(p);
     // Both tables share row heights so their rows line up.
     const headingHeight = 40.0;
     const rowHeight = 48.0;
@@ -330,7 +757,9 @@ class _PlayerStatsTableState extends State<PlayerStatsTable> {
     // The player column stays put while the numbers scroll sideways.
     final playerColumn = DecoratedBox(
       decoration: BoxDecoration(
-        border: Border(right: BorderSide(color: theme.colorScheme.outlineVariant)),
+        border: Border(
+          right: BorderSide(color: theme.colorScheme.outlineVariant),
+        ),
       ),
       child: DataTable(
         showCheckboxColumn: false,
@@ -341,7 +770,12 @@ class _PlayerStatsTableState extends State<PlayerStatsTable> {
         dataRowMaxHeight: rowHeight,
         sortColumnIndex: _sortColumn == 0 ? 0 : null,
         sortAscending: _ascending,
-        columns: [DataColumn(label: Text(S.colPlayer), onSort: (_, asc) => _sort(0, asc))],
+        columns: [
+          DataColumn(
+            label: Text(S.colPlayer),
+            onSort: (_, asc) => _sort(0, asc),
+          ),
+        ],
         rows: [
           for (final p in players)
             DataRow(
@@ -398,7 +832,11 @@ class _PlayerStatsTableState extends State<PlayerStatsTable> {
       sortAscending: _ascending,
       columns: [
         for (final (i, c) in columns.indexed)
-          DataColumn(label: Text(c.label), numeric: true, onSort: (_, asc) => _sort(i + 1, asc)),
+          DataColumn(
+            label: Text(c.label),
+            numeric: true,
+            onSort: (_, asc) => _sort(i + 1, asc),
+          ),
       ],
       rows: [
         for (final p in players)
@@ -420,32 +858,44 @@ class _PlayerStatsTableState extends State<PlayerStatsTable> {
           children: [
             playerColumn,
             Expanded(
-              child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: numbers),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: numbers,
+              ),
             ),
           ],
         ),
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final (col, meaning) in S.statsLegend)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 1),
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
+          child: Card(
+            margin: EdgeInsets.zero,
+            child: ExpansionTile(
+              title: Text(S.statsLegendTitle),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              children: [
+                for (final (col, meaning) in S.statsLegend)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 1),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text.rich(
                         TextSpan(
-                          text: col,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
+                          children: [
+                            TextSpan(
+                              text: col,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            TextSpan(text: '  $meaning'),
+                          ],
                         ),
-                        TextSpan(text: '  $meaning'),
-                      ],
+                        style: theme.textTheme.bodySmall,
+                      ),
                     ),
-                    style: theme.textTheme.bodySmall,
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ],

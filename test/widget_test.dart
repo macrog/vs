@@ -9,7 +9,9 @@ import 'package:volleyball_stats/logic/stats.dart';
 import 'package:volleyball_stats/main.dart';
 import 'package:volleyball_stats/models/enums.dart';
 import 'package:volleyball_stats/models/match.dart';
+import 'package:volleyball_stats/ui/screens/dashboard_screen.dart';
 import 'package:volleyball_stats/ui/screens/live_match_screen.dart';
+import 'package:volleyball_stats/ui/screens/match_history_screen.dart';
 import 'package:volleyball_stats/ui/screens/player_stats_screen.dart';
 import 'package:volleyball_stats/ui/screens/settings_screen.dart';
 import 'package:volleyball_stats/ui/screens/setup_screen.dart';
@@ -25,9 +27,195 @@ Finder _listOf(Type screen) => find
     .first;
 
 void main() {
+  testWidgets('reception quality metrics are grouped in one card', (
+    tester,
+  ) async {
+    final reception = ReceptionStats()
+      ..add(3)
+      ..add(2)
+      ..add(1)
+      ..add(1)
+      ..add(0);
+
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: ReceptionBreakdownCard(reception))),
+    );
+
+    expect(find.byType(Card), findsOneWidget);
+    expect(find.text(S.receptionQualityBreakdown), findsOneWidget);
+    expect(find.text('5 ${S.totalFreePoints}'), findsOneWidget);
+    expect(find.text('40.0%'), findsOneWidget);
+    expect(find.text('20.0%'), findsNWidgets(2));
+    expect(find.text('(1)'), findsNWidgets(2));
+    expect(find.text('(2)'), findsOneWidget);
+    expect(find.text(S.receptionRatingErrors), findsOneWidget);
+    expect(find.text(S.averageReception), findsOneWidget);
+    expect(find.text(S.receptionRatingScale), findsOneWidget);
+    expect(find.text('1.40'), findsOneWidget);
+  });
+
+  testWidgets('attack rate is shown as a badge on attack kills', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatGrid([(S.kills, '12')], badges: {S.kills: '60.0%'}),
+        ),
+      ),
+    );
+
+    expect(find.text('12'), findsOneWidget);
+    expect(find.text(S.kills), findsOneWidget);
+    expect(find.text('60.0%'), findsOneWidget);
+    expect(find.byTooltip(S.killPct), findsOneWidget);
+  });
+
+  testWidgets('free points show both error breakdowns in one card', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(360, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final team = TeamStats()
+      ..serviceErrors = 10
+      ..attackErrors = 34
+      ..otherErrors = 40
+      ..receptionErrors = 18
+      ..aces = 3
+      ..oppAces = 11
+      ..oppServiceErrors = 21
+      ..oppAttackErrors = 39
+      ..oppOtherErrors = 21;
+
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: FreePointsComparisonCard(team))),
+    );
+
+    expect(find.byType(Card), findsOneWidget);
+    expect(find.text(S.ourErrors), findsOneWidget);
+    expect(find.text(S.theirErrors), findsOneWidget);
+    expect(find.text('10'), findsOneWidget);
+    expect(find.text(S.serviceErrors), findsOneWidget);
+    expect(find.text(S.attackErrors), findsOneWidget);
+    expect(find.text(S.otherErrors), findsOneWidget);
+    expect(find.text(S.receptionErrors), findsOneWidget);
+    expect(find.text('18 + 11'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('21'), findsNWidgets(2));
+    expect(find.text(S.dash), findsNothing);
+    expect(find.text('113 · 57.4%'), findsOneWidget);
+    expect(find.text('84 · 42.6%'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dashboard renders with all three app themes', (tester) async {
+    tester.view
+      ..physicalSize = const Size(360, 2400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.load();
+    store.setLanguage(AppLanguage.en);
+
+    for (final theme in AppThemeKind.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(theme),
+          home: StoreScope(store: store, child: const DashboardScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(S.currentForm), findsNWidgets(2));
+      expect(find.text(S.teamStats), findsOneWidget);
+      expect(find.text(S.errorComparison), findsOneWidget);
+      expect(find.text(S.ourErrors), findsOneWidget);
+      expect(find.text(S.theirErrors), findsOneWidget);
+      expect(find.text(S.pointsGivenTitle), findsNothing);
+      expect(find.text(S.pointsReceivedTitle), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+
+    final legendTitle = find.text(S.statsLegendTitle);
+    expect(find.text(S.statsLegend.first.$2), findsNothing);
+    await tester.tap(legendTitle);
+    await tester.pumpAndSettle();
+    expect(find.textContaining(S.statsLegend.first.$2), findsOneWidget);
+  });
+
+  testWidgets('match history shows compact cards and venue menu', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(360, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.load();
+    store.setLanguage(AppLanguage.en);
+    final team = store.addTeam(name: 'A very long home team name');
+    final players = [
+      for (var i = 1; i <= 6; i++)
+        store.addPlayer(name: 'Player $i', number: i),
+    ];
+    for (final player in players) {
+      store.setTeamPlayer(team, player, member: true);
+    }
+    final match = store.startMatch(
+      team: team,
+      opponent: 'An equally long opponent name',
+      settings: const MatchSettings(setsToWin: 1, pointsPerSet: 1),
+      lineup: [for (final player in players) player.id],
+      firstServer: Side.them,
+    );
+    store.recordPoint(match, PointType.unknownWon);
+    store.endSet(match);
+    store.finishMatch(match);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StoreScope(store: store, child: const MatchHistoryScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final card = find.byKey(ValueKey('match-card-${match.id}'));
+    for (final name in [
+      'A very long home team name',
+      'An equally long opponent name',
+    ]) {
+      final teamName = tester.widget<Text>(
+        find.descendant(of: card, matching: find.text(name)),
+      );
+      expect(teamName.maxLines, 1);
+      expect(teamName.overflow, TextOverflow.ellipsis);
+    }
+    expect(find.text(S.setBreakdown.toUpperCase()), findsOneWidget);
+    expect(find.textContaining(S.totalPoints), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(of: card, matching: find.byTooltip(S.matchActions)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(find.text(S.away).last));
+    await tester.pumpAndSettle();
+
+    expect(match.isHome, isFalse);
+    expect(
+      tester.getTopLeft(find.text('An equally long opponent name')).dx,
+      lessThan(tester.getTopLeft(find.text('A very long home team name')).dx),
+    );
+  });
+
   testWidgets('players can select a role shown under their default position', (
     tester,
   ) async {
+    tester.view
+      ..physicalSize = const Size(360, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
     final store = await AppStore.load();
     store.setLanguage(AppLanguage.en);
@@ -54,11 +242,86 @@ void main() {
 
     final player = store.club.activePlayers.single;
     expect(player.role, PlayerRole.libero);
-    expect(find.text('No category · P2 · Libero'), findsOneWidget);
+    expect(find.text(S.noCategory), findsOneWidget);
+    expect(find.text('P2 · ${S.defaultPositionTag}'), findsOneWidget);
+    expect(find.text(S.playerRoleName(PlayerRole.libero)), findsOneWidget);
+
+    store.addPlayer(name: 'Alex', number: 5);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(S.searchPlayers));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '12');
+    await tester.pumpAndSettle();
+    expect(find.text('Jordan'), findsOneWidget);
+    expect(find.text('Alex'), findsNothing);
+  });
+
+  testWidgets('player roster filters by role, team, and jersey number', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(360, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.load();
+    store.setLanguage(AppLanguage.en);
+    final lions = store.addTeam(name: 'Lions');
+    final tigers = store.addTeam(name: 'Tigers');
+    final libero = store.addPlayer(
+      name: 'Mia',
+      number: 4,
+      birthYear: DateTime.now().year - 13,
+      role: PlayerRole.libero,
+    );
+    final setter = store.addPlayer(
+      name: 'Eva',
+      number: 8,
+      birthYear: DateTime.now().year - 11,
+      role: PlayerRole.setter,
+    );
+    store.setTeamPlayer(lions, libero, member: true);
+    store.setTeamPlayer(tigers, setter, member: true);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StoreScope(store: store, child: const PlayersScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byType(SingleChildScrollView).first,
+      const Offset(-500, 0),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.text('${S.playerRoleAbbreviation(PlayerRole.libero)} (1)'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Mia'), findsOneWidget);
+    expect(find.text('Eva'), findsNothing);
+
+    await tester.tap(find.byTooltip(S.team));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tigers (1)').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Eva'), findsOneWidget);
+    expect(find.text('Mia'), findsNothing);
+
+    await tester.tap(find.byTooltip(S.team));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('${S.allTeams} (2)').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(S.searchPlayers));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '4');
+    await tester.pumpAndSettle();
+    expect(find.text('Mia'), findsOneWidget);
+    expect(find.text('Eva'), findsNothing);
   });
 
   testWidgets(
-    'radar team comparison stays fixed when players played different matches',
+    'game-scoped player stats hide charts and use selected match totals',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final store = await AppStore.load();
@@ -96,6 +359,7 @@ void main() {
             child: PlayerStatsScreen(
               playerId: players[0].id,
               playerIds: [players[0].id, players[1].id],
+              statsMatchIds: [firstMatchId],
               comparisonMatchIds: [firstMatchId, secondMatchId],
             ),
           ),
@@ -103,27 +367,53 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      Future<void> tapRcsAverage() async {
-        final radar = find.byType(PlayerSkillsRadar).hitTestable().first;
-        final origin = tester.getTopLeft(radar);
-        final size = tester.getSize(radar);
-        final radius = math.min(size.width * 0.32, 340 * 0.32) * 0.5;
-        final angle = -math.pi / 2 + 2 * math.pi / 5;
-        await tester.tapAt(
-          Offset(
-            origin.dx + size.width / 2 + math.cos(angle) * radius,
-            origin.dy + 175 + math.sin(angle) * radius,
-          ),
-        );
-        await tester.pumpAndSettle();
-      }
+      expect(find.byType(PlayerSkillsRadar), findsNothing);
+      expect(find.text(S.skillComparison), findsNothing);
+      expect(find.text(S.playerProgress), findsNothing);
+      expect(find.text(S.playerProgressLockedTitle), findsNothing);
 
-      await tapRcsAverage();
-      expect(find.text('2.00'), findsOneWidget);
-      await tester.drag(find.byType(PageView), const Offset(-500, 0));
+      await tester.scrollUntilVisible(
+        find.text(S.matchesPlayed),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(PlayerStatsScreen),
+              matching: find.byType(Scrollable),
+            )
+            .last,
+      );
       await tester.pumpAndSettle();
-      await tapRcsAverage();
-      expect(find.text('2.00'), findsOneWidget);
+      final metricsTable = tester.widget<Table>(
+        find
+            .ancestor(
+              of: find.text(S.matchesPlayed),
+              matching: find.byType(Table),
+            )
+            .first,
+      );
+      final matchesPlayedRow = metricsTable.children.firstWhere((row) {
+        final label = (row.children.first as Padding).child as Text;
+        return label.data == S.matchesPlayed;
+      });
+      expect(
+        ((matchesPlayedRow.children[1] as Padding).child as Text).data,
+        '1',
+      );
+      await tester.scrollUntilVisible(
+        find.text(S.perMatch),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(PlayerStatsScreen),
+              matching: find.byType(Scrollable),
+            )
+            .last,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<DataTable>(find.byType(DataTable)).rows,
+        hasLength(1),
+      );
     },
   );
 
@@ -297,6 +587,7 @@ void main() {
       ..attackErrors = 3
       ..receptionErrors = 1
       ..otherErrors = 4
+      ..oppAces = 11
       ..oppServiceErrors = 2
       ..oppAttackErrors = 3
       ..oppOtherErrors = 1;
@@ -309,7 +600,7 @@ void main() {
     expect(find.text(S.pointsGivenTitle), findsOneWidget);
     expect(find.text(S.pointsReceivedTitle), findsOneWidget);
     expect(find.text(S.totalFreePoints), findsNWidgets(2));
-    expect(find.text('10'), findsOneWidget);
+    expect(find.text('21'), findsOneWidget);
     expect(find.text('6'), findsOneWidget);
 
     final givenCard = find.ancestor(
@@ -325,7 +616,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: givenCard, matching: find.text('1')),
+      find.descendant(of: givenCard, matching: find.text('1 + 11')),
       findsOneWidget,
     );
     expect(
