@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../data/app_store.dart';
 import '../l10n/strings.dart';
 import '../logic/match_engine.dart';
+import '../logic/player_awards.dart';
 import '../logic/stats.dart';
 import '../models/enums.dart';
 import '../models/match.dart';
@@ -292,6 +293,7 @@ Future<Uint8List> buildMatchPdf(
             S.colOE,
             S.colOEPct,
             S.colInv,
+            S.colReliability,
           ],
           rows: [
             for (final p in players)
@@ -325,6 +327,13 @@ Future<Uint8List> buildMatchPdf(
                         : ps.otherErrors * 100 / report.team.otherErrors,
                   ),
                   fmtPct(ps.involvementPct(report.team.totalRallies)),
+                  fmtPct(
+                    reliabilityScore(
+                      ps,
+                      totalRallies: report.team.totalRallies,
+                      teamOtherErrors: report.team.otherErrors,
+                    ),
+                  ),
                 ];
               }(),
           ],

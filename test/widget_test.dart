@@ -215,6 +215,7 @@ void main() {
         scrollable: _listOf(DashboardScreen),
       );
       expect(find.text(S.bestPlayers), findsOneWidget);
+      expect(find.text(S.mostReliable), findsOneWidget);
       expect(find.text(S.mvp), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.drag(_listOf(DashboardScreen), const Offset(0, 5000));

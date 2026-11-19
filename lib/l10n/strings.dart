@@ -223,6 +223,12 @@ class S {
       _t('RECORD STATS', 'REGISTRAR ESTADÍSTICAS');
   static String get guideMoreActions =>
       _t('MORE MATCH ACTIONS', 'MÁS ACCIONES DEL PARTIDO');
+  static String get guideStatsSummary =>
+      _t('PLAYER STATS SUMMARY', 'RESUMEN DE ESTADÍSTICAS');
+  static String get guideStatsReference => _t(
+    'Player table: every column',
+    'Tabla de jugadores: todas las columnas',
+  );
   static String guidePageTitle(int page) => switch (page) {
     0 => _t('Create a player', 'Crea un jugador'),
     1 => _t('Create a team', 'Crea un equipo'),
@@ -236,7 +242,11 @@ class S {
     ),
     7 => _t('Substitutions and timeouts', 'Cambios y tiempos muertos'),
     8 => _t('End a set or match', 'Termina un set o el partido'),
-    _ => throw RangeError.range(page, 0, 8, 'page'),
+    9 => _t(
+      'Understand the player statistics',
+      'Entiende las estadísticas de los jugadores',
+    ),
+    _ => throw RangeError.range(page, 0, 9, 'page'),
   };
   static String guidePageBody(int page) => switch (page) {
     0 => _t(
@@ -275,7 +285,11 @@ class S {
       'Open the menu (⋮) and choose End set after the set is won. You can set up the next rotation or finish the match. The same menu opens the event history and match statistics.',
       'Abre el menú (⋮) y elige Terminar set cuando se haya ganado. Puedes preparar la siguiente rotación o terminar el partido. En ese menú también encontrarás el historial de acciones y las estadísticas.',
     ),
-    _ => throw RangeError.range(page, 0, 8, 'page'),
+    9 => _t(
+      'Individual statistics are recorded only for your team; opponent players are not tracked individually. For accurate rates and totals, record every rally from the serve or reception through its final point. Log every attack, including “ball in play”: it counts as an attack but not a kill, so leaving it out can inflate attack percentage and ACS. After each rally, choose Our point or Their point to record the winner; rally totals are used for team totals and player involvement.',
+      'Las estadísticas individuales solo se registran para tu equipo; no se hace seguimiento individual de los jugadores rivales. Para obtener porcentajes y totales fiables, registra cada jugada desde el saque o la recepción hasta el punto final. Anota todos los ataques, incluido «balón en juego»: cuenta como ataque, pero no como punto, y omitirlo puede inflar el porcentaje de ataque y el ACS. Tras cada jugada, elige Punto nuestro o Punto rival para registrar quién la gana; el total se usa para las estadísticas del equipo y la participación de cada jugador.',
+    ),
+    _ => throw RangeError.range(page, 0, 9, 'page'),
   };
   static String get guideTapImage =>
       _t('Tap the image to enlarge', 'Toca la imagen para ampliarla');
@@ -920,7 +934,7 @@ class S {
   static String get bestBlock => _t('Best block', 'Mejor bloqueo');
   static String get bestService => _t('Best service', 'Mejor saque');
   static String get bestReceiver => _t('Best receiver', 'Mejor receptor/a');
-  static String get mostInvolved => _t('Most involved', 'Mayor participación');
+  static String get mostReliable => _t('Most reliable', 'Más fiable');
   static String get mvp => 'MVP';
   static String get tied => _t('Tied', 'Empate');
   static String netDifferential(String difference) =>
@@ -991,6 +1005,7 @@ class S {
   static String get colOE => _t('OE', 'OE');
   static String get colOEPct => 'OE%';
   static String get colInv => _t('Inv%', '%Part');
+  static String get colReliability => _t('Rel%', 'Fiab%');
   static String get involvement =>
       _t('Rally involvement', 'Participación en jugadas');
   static String get colPerf => 'Perf%';
@@ -1002,64 +1017,155 @@ class S {
 
   /// (column, meaning) pairs in player-table column order.
   static List<(String, String)> get statsLegend => [
-    (colPts, _t('points scored (K + B + A)', 'puntos anotados (PA + B + A)')),
-    (colK, _t('kills', 'puntos de ataque')),
+    (
+      colPts,
+      _t(
+        'player points: kills + block points + aces; opponent errors are not credited here',
+        'puntos del jugador: puntos de ataque + puntos de bloqueo + aces; los errores rivales no se atribuyen aquí',
+      ),
+    ),
+    (
+      colK,
+      _t(
+        'attacks that end the rally with a point for your team',
+        'ataques que terminan la jugada en punto para tu equipo',
+      ),
+    ),
     (
       colAtt,
       _t(
-        'attacks (kills + errors + in-play)',
-        'ataques (puntos + errores + en juego)',
+        'all recorded attacks: kills + attack errors + attacks that keep the ball in play',
+        'todos los ataques registrados: puntos de ataque + errores de ataque + ataques que mantienen el balón en juego',
       ),
     ),
-    (colAE, _t('attack errors', 'errores de ataque')),
-    (colKPct, _t('kills ÷ attacks', 'puntos ÷ ataques')),
+    (
+      colAE,
+      _t(
+        'attacks ending in an error and a point for the opponent',
+        'ataques que terminan en error y punto para el rival',
+      ),
+    ),
+    (
+      colKPct,
+      _t(
+        'kills ÷ all attacks; includes errors and balls kept in play',
+        'puntos de ataque ÷ todos los ataques; incluye errores y balones en juego',
+      ),
+    ),
     (
       colAcs,
       _t(
         'higher is better; kill rate weighted by the square root of attack volume (kills ÷ √attacks)',
-        'cuanto mayor, mejor; eficacia ponderada por la raíz cuadrada del volumen de ataques (puntos ÷ √ataques)',
+        'cuanto mayor, mejor; eficacia ponderada por la raíz cuadrada del volumen de ataques (puntos de ataque ÷ √ataques)',
       ),
     ),
-    (colB, _t('block points', 'puntos de bloqueo')),
-    (colSrv, _t('serves', 'saques')),
-    (colA, _t('aces', 'aces')),
-    (colSE, _t('service errors', 'errores de saque')),
+    (
+      colB,
+      _t(
+        'block points credited to this player',
+        'puntos de bloqueo atribuidos a este jugador',
+      ),
+    ),
+    (
+      colSrv,
+      _t('serves taken by this player', 'saques realizados por este jugador'),
+    ),
+    (
+      colA,
+      _t(
+        'aces scored directly on serve',
+        'aces anotados directamente al sacar',
+      ),
+    ),
+    (
+      colSE,
+      _t(
+        'service errors that give a point to the opponent',
+        'errores de saque que dan un punto al rival',
+      ),
+    ),
     (
       colEff,
-      _t('serve efficiency (A − SE) ÷ Srv', 'eficacia de saque (A − ES) ÷ Sq'),
+      _t(
+        'net serve efficiency: (aces − errors) ÷ serves; can be negative',
+        'eficacia neta de saque: (aces − errores) ÷ saques; puede ser negativa',
+      ),
     ),
-    (colRec, _t('receptions', 'recepciones')),
-    (colRE, _t('receptions rated 0', 'recepciones valoradas con 0')),
-    (colPerf, _t('rated 3', 'valoradas 3')),
-    (colPos, _t('rated 2 or 3', 'valoradas 2 o 3')),
-    (colAvg, _t('average rating (0–3)', 'valoración media (0–3)')),
+    (
+      colRec,
+      _t(
+        'serve receptions recorded for this player',
+        'recepciones de saque registradas para este jugador',
+      ),
+    ),
+    (
+      colRE,
+      _t(
+        'receptions rated 0; each is an opponent point',
+        'recepciones valoradas con 0; cada una es un punto para el rival',
+      ),
+    ),
+    (
+      colPerf,
+      _t(
+        'percentage of receptions rated 3 (perfect)',
+        'porcentaje de recepciones valoradas con 3 (perfectas)',
+      ),
+    ),
+    (
+      colPos,
+      _t(
+        'percentage of receptions rated 2 or 3',
+        'porcentaje de recepciones valoradas con 2 o 3',
+      ),
+    ),
+    (
+      colAvg,
+      _t(
+        'average reception rating on a 0–3 scale',
+        'valoración media de recepción en una escala de 0 a 3',
+      ),
+    ),
     (
       colQ,
       _t(
-        'sum of ratings ÷ (3 × receptions)',
-        'suma de valoraciones ÷ (3 × recepciones)',
+        'sum of reception ratings ÷ (3 × receptions); normalized quality percentage',
+        'suma de valoraciones ÷ (3 × recepciones); porcentaje de calidad normalizado',
       ),
     ),
     (
-      receptionContributionScore,
+      colRcs,
       _t(
-        'Higher is better; combines average rating with reception volume.',
-        'Cuanto mayor, mejor; combina la valoración media con el volumen de recepciones.',
+        'higher is better; average rating weighted by the square root of reception volume',
+        'cuanto mayor, mejor; valoración media ponderada por la raíz cuadrada del volumen de recepciones',
       ),
     ),
-    (colOE, _t('other errors', 'otros errores')),
+    (
+      colOE,
+      _t(
+        'other player errors, excluding attack, service and reception errors',
+        'otros errores del jugador, sin incluir errores de ataque, saque o recepción',
+      ),
+    ),
     (
       colOEPct,
       _t(
-        'share of team other errors',
-        'porcentaje de otros errores del equipo',
+        'this player’s other errors ÷ the team’s other errors',
+        'otros errores del jugador ÷ otros errores del equipo',
       ),
     ),
     (
       colInv,
       _t(
-        'share of recorded rallies played',
-        'porcentaje de jugadas registradas en pista',
+        'share of recorded team rallies played while on court',
+        'porcentaje de jugadas registradas en las que estuvo en pista',
+      ),
+    ),
+    (
+      colReliability,
+      _t(
+        'INV% × (1 − OE% ÷ 100); higher is better. OE% is this player’s share of team other errors.',
+        '%Part × (1 − OE% ÷ 100); cuanto mayor, mejor. OE% es la proporción de otros errores del equipo atribuida a este jugador.',
       ),
     ),
   ];

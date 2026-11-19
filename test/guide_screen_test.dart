@@ -40,6 +40,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(S.guidePageTitle(1)), findsOneWidget);
-    expect(find.text(S.guidePageCount(2, 9)), findsOneWidget);
+    expect(find.text(S.guidePageCount(2, 10)), findsOneWidget);
+
+    for (var page = 2; page < 10; page++) {
+      await tester.drag(find.byType(PageView), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text(S.guidePageTitle(9)), findsOneWidget);
+    expect(find.text(S.guidePageBody(9)), findsOneWidget);
+    expect(find.text(S.guideStatsReference), findsOneWidget);
+    expect(find.text(S.guidePageCount(10, 10)), findsOneWidget);
+    for (final (label, meaning) in S.statsLegend) {
+      expect(find.textContaining('$label: $meaning'), findsOneWidget);
+    }
   });
 }

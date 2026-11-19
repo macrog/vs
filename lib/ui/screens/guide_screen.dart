@@ -10,7 +10,7 @@ class GuideScreen extends StatefulWidget {
 }
 
 class _GuideScreenState extends State<GuideScreen> {
-  static const _images = [
+  static const List<String?> _images = [
     'assets/guide/01_create_player.png',
     'assets/guide/02_create_team_assign_players.png',
     'assets/guide/03_new_match_rotation.png',
@@ -20,6 +20,7 @@ class _GuideScreenState extends State<GuideScreen> {
     'assets/guide/06_point_choices.png',
     'assets/guide/07_substitution.png',
     'assets/guide/08_end_set_menu.png',
+    null,
   ];
 
   final _pages = PageController();
@@ -96,7 +97,9 @@ class _GuideScreenState extends State<GuideScreen> {
                               ? S.guideBasics
                               : page < 7
                               ? S.guideRecordStats
-                              : S.guideMoreActions,
+                              : page < 9
+                              ? S.guideMoreActions
+                              : S.guideStatsSummary,
                           style: theme.textTheme.labelLarge?.copyWith(
                             color: scheme.primary,
                             fontWeight: FontWeight.bold,
@@ -115,36 +118,91 @@ class _GuideScreenState extends State<GuideScreen> {
                           S.guidePageBody(page),
                           style: theme.textTheme.bodyLarge,
                         ),
-                        const SizedBox(height: 18),
-                        Center(
-                          child: Column(
-                            children: [
-                              Material(
-                                color: scheme.surface,
-                                elevation: 2,
-                                borderRadius: BorderRadius.circular(14),
-                                clipBehavior: Clip.antiAlias,
-                                child: InkWell(
-                                  onTap: () => _showImage(image),
-                                  child: Image.asset(
-                                    image,
-                                    width: 240,
-                                    height: 450,
-                                    fit: BoxFit.contain,
-                                    semanticLabel: S.guidePageTitle(page),
+                        if (image != null) ...[
+                          const SizedBox(height: 18),
+                          Center(
+                            child: Column(
+                              children: [
+                                Material(
+                                  color: scheme.surface,
+                                  elevation: 2,
+                                  borderRadius: BorderRadius.circular(14),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: InkWell(
+                                    onTap: () => _showImage(image),
+                                    child: Image.asset(
+                                      image,
+                                      width: 240,
+                                      height: 450,
+                                      fit: BoxFit.contain,
+                                      semanticLabel: S.guidePageTitle(page),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                S.guideTapImage,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
+                                const SizedBox(height: 6),
+                                Text(
+                                  S.guideTapImage,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
+                        ] else ...[
+                          const SizedBox(height: 20),
+                          Text(
+                            S.guideStatsReference,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerLow,
+                              border: Border.all(color: scheme.outlineVariant),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Column(
+                              children: [
+                                for (final (index, definition)
+                                    in S.statsLegend.indexed) ...[
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 10,
+                                    ),
+                                    child: SizedBox(
+                                      width: double.infinity,
+                                      child: Text.rich(
+                                        TextSpan(
+                                          children: [
+                                            TextSpan(
+                                              text: '${definition.$1}: ',
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                            TextSpan(text: definition.$2),
+                                          ],
+                                        ),
+                                        style: theme.textTheme.bodyMedium,
+                                      ),
+                                    ),
+                                  ),
+                                  if (index < S.statsLegend.length - 1)
+                                    Divider(
+                                      height: 1,
+                                      indent: 12,
+                                      endIndent: 12,
+                                      color: scheme.outlineVariant,
+                                    ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   );

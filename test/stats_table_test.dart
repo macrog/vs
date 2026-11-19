@@ -254,8 +254,13 @@ void main() {
     final rcsColumn = labels.indexOf(S.colRcs);
     final otherErrorColumn = labels.indexOf(S.colOE);
     final otherErrorPctColumn = labels.indexOf(S.colOEPct);
+    final involvementColumn = labels.indexOf(S.colInv);
+    final reliabilityColumn = labels.indexOf(S.colReliability);
     final playerWith8ErrorsRow = players.indexWhere(
       (player) => player.id == players[0].id,
+    );
+    final playerWith24ErrorsRow = players.indexWhere(
+      (player) => player.id == players[1].id,
     );
     final zeroErrorRow = players.indexWhere(
       (player) => player.id == players[2].id,
@@ -264,9 +269,11 @@ void main() {
     expect(errorColumn, receptionColumn + 1);
     expect(rcsColumn, qualityColumn + 1);
     expect(otherErrorColumn, rcsColumn + 1);
-    expect(otherErrorColumn, numberTable.columns.length - 3);
-    expect(otherErrorPctColumn, numberTable.columns.length - 2);
-    expect(labels.last, S.colInv);
+    expect(otherErrorColumn, numberTable.columns.length - 4);
+    expect(otherErrorPctColumn, numberTable.columns.length - 3);
+    expect(involvementColumn, numberTable.columns.length - 2);
+    expect(reliabilityColumn, numberTable.columns.length - 1);
+    expect(labels.last, S.colReliability);
     expect(
       (numberTable.rows[playerWith8ErrorsRow].cells[otherErrorColumn].child
               as Text)
@@ -275,6 +282,18 @@ void main() {
     );
     expect(
       (numberTable.rows[playerWith8ErrorsRow].cells[otherErrorPctColumn].child
+              as Text)
+          .data,
+      '25.0%',
+    );
+    expect(
+      (numberTable.rows[playerWith8ErrorsRow].cells[reliabilityColumn].child
+              as Text)
+          .data,
+      '75.0%',
+    );
+    expect(
+      (numberTable.rows[playerWith24ErrorsRow].cells[reliabilityColumn].child
               as Text)
           .data,
       '25.0%',
@@ -291,6 +310,11 @@ void main() {
       (numberTable.rows[zeroErrorRow].cells[otherErrorColumn].child as Text)
           .data,
       '0',
+    );
+    expect(
+      (numberTable.rows[zeroErrorRow].cells[reliabilityColumn].child as Text)
+          .data,
+      '100.0%',
     );
   });
 
@@ -398,7 +422,8 @@ void main() {
         for (final column in _numberHeaderTable(tester).columns)
           (column.label as Text).data,
       ];
-      expect(labels.last, S.colInv);
+      expect(labels[labels.length - 2], S.colInv);
+      expect(labels.last, S.colReliability);
       final involvementColumn = labels.indexOf(S.colInv);
       Text cellFor(String playerId) {
         final row = players.indexWhere((player) => player.id == playerId);

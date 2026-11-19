@@ -274,6 +274,12 @@ class _BestPlayersSection extends StatelessWidget {
       players: players,
       statsFor: (player) => report.player(player.id),
       totalRallies: report.team.totalRallies,
+      teamOtherErrors: report.team.otherErrors,
+    );
+    double? reliabilityFor(PlayerStats stats) => reliabilityScore(
+      stats,
+      totalRallies: report.team.totalRallies,
+      teamOtherErrors: report.team.otherErrors,
     );
 
     String? valueFor(
@@ -333,14 +339,13 @@ class _BestPlayersSection extends StatelessWidget {
         ),
       ),
       _BestPlayerAwardData(
-        label: S.mostInvolved,
-        icon: Icons.groups_2_outlined,
+        label: S.mostReliable,
+        icon: Icons.verified_user_outlined,
         color: colors.us,
-        leaders: leaders.mostInvolved,
+        leaders: leaders.mostReliable,
         value: valueFor(
-          leaders.mostInvolved,
-          (stats) =>
-              '${fmtPct(stats.involvementPct(report.team.totalRallies))} ${S.colInv}',
+          leaders.mostReliable,
+          (stats) => fmtPct(reliabilityFor(stats)),
         ),
       ),
     ];

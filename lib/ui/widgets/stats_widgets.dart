@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../l10n/strings.dart';
+import '../../logic/player_awards.dart';
 import '../../logic/stats.dart';
 import '../../models/team.dart';
 import '../theme.dart';
@@ -784,6 +785,14 @@ List<_StatColumn> _statColumns(int teamOtherErrors, int totalRallies) {
           teamOtherErrors == 0 ? null : s.otherErrors * 100 / teamOtherErrors,
     ),
     pct(S.colInv, (s) => s.involvementPct(totalRallies)),
+    pct(
+      S.colReliability,
+      (s) => reliabilityScore(
+        s,
+        totalRallies: totalRallies,
+        teamOtherErrors: teamOtherErrors,
+      ),
+    ),
   ];
 }
 
