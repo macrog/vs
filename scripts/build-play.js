@@ -3,7 +3,6 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
-const expectedStashSuffix = 'gradle official build ready';
 const gradleFile = path.join(root, 'android', 'app', 'build.gradle.kts');
 const pubspecFile = path.join(root, 'pubspec.yaml');
 
@@ -57,47 +56,6 @@ function main() {
     throw new Error('Could not parse the version in pubspec.yaml.');
   }
 
-  const stashLines = run('git', ['stash', 'list', '--format=%gd%x09%gs'], {
-    capture: true,
-  }).split(/\r?\n/);
-  const matchingStashes = stashLines
-    .map((line) => line.split('\t'))
-    .filter((parts) => parts.length > 1 && parts[1].endsWith(expectedStashSuffix));
-  if (matchingStashes.length !== 1) {
-    throw new Error(
-      `Expected exactly one stash ending in "${expectedStashSuffix}", found ${matchingStashes.length}.`,
-    );
-  }
-
-  const stashRef = matchingStashes[0][0];
-  const stashFiles = run('git', [
-    'diff-tree',
-    '--no-commit-id',
-    '--name-only',
-    '-r',
-    `${stashRef}^1`,
-    stashRef,
-  ], { capture: true }).split(/\r?\n/).filter(Boolean);
-  if (stashFiles.length !== 1 || stashFiles[0] !== 'android/app/build.gradle.kts') {
-    throw new Error(
-      `The named stash must only change android/app/build.gradle.kts. It changes: ${stashFiles.join(', ') || '(no files)'}`,
-    );
-  }
-
-  console.log(`Applying ${stashRef} (the stash will be kept as a backup)...`);
-  run('git', ['stash', 'apply', stashRef]);
-
-  const conflicts = run('git', [
-    'diff',
-    '--name-only',
-    '--diff-filter=U',
-  ], { capture: true });
-  if (conflicts) {
-    throw new Error(
-      `Stash conflicts need to be resolved before building:\n${conflicts}`,
-    );
-  }
-
   const gradle = fs.readFileSync(gradleFile, 'utf8');
   if (!/signingConfig\s*=\s*signingConfigs\.getByName\("release"\)/.test(gradle)) {
     throw new Error(
@@ -117,11 +75,29 @@ function main() {
     '--release',
     '--dart-define-from-file=.env.json',
   ], { shell: process.platform === 'win32' });
+
+  requireFile(path.join('build', 'app', 'outputs', 'bundle', 'release', 'app-release.aab'));
+  try {
+    run('git', [
+      'commit',
+      '--only',
+      '-m',
+      'chore: build version update',
+      '-m',
+      'Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>',
+      '--',
+      'pubspec.yaml',
+    ]);
+  } catch (error) {
+    throw new Error(
+      `The AAB was built, but committing the version change failed. Commit only pubspec.yaml after resolving the Git issue. ${error.message}`,
+    );
+  }
 }
 
 try {
   main();
 } catch (error) {
-  console.error(`Play build stopped: ${error.message}`);
+  console.error(`Play build failed: ${error.message}`);
   process.exitCode = 1;
 }

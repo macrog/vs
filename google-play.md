@@ -534,10 +534,11 @@ Play app or change its application ID.
    number in `pubspec.yaml` (for example, `1.0.0+1` becomes `1.0.1+2`).
    Confirm the resulting build number will be higher than every code uploaded
    to Play. If it will not, update the version in `pubspec.yaml` first.
-2. The command applies the `gradle official build ready` stash, then builds
-   using its release-signing configuration. It keeps the stash as a backup.
-   The command requires `.env.json`, `android\app\google-services.json`, and
-   `android\key.properties`. Keep the keystore and key properties private.
+2. Apply the `gradle official build ready` stash once and commit the
+   `android\app\build.gradle.kts` release-signing configuration. The build
+   command does not apply stashes. It requires `.env.json`,
+   `android\app\google-services.json`, and `android\key.properties`. Keep the
+   keystore and key properties private.
 3. Before building, run the checks from the project root:
 
    ```powershell
@@ -553,13 +554,13 @@ From the project root, run:
 npm run build:play
 ```
 
-This command refuses to proceed if the named stash is missing/ambiguous, the
-stash changes files other than `android\app\build.gradle.kts`, that Gradle file
-or `pubspec.yaml` has local edits, release signing is not configured, or
-required local Firebase/signing files are missing. If the stash conflicts,
-resolve the Gradle conflict manually, verify release signing, update
-`pubspec.yaml` to a new version, and run the Flutter build command directly.
-The script does not enable fake billing.
+This command refuses to proceed if `android\app\build.gradle.kts` or
+`pubspec.yaml` has local edits, release signing is not configured, or required
+local Firebase/signing files are missing. Commit the release-signing change
+before running it. After the AAB builds successfully, the script commits only
+`pubspec.yaml` with the message `chore: ubild version update`; other staged
+changes are left untouched. If the build fails, it does not create that
+version commit. The script does not enable fake billing.
 
 The resulting bundle is:
 
@@ -573,6 +574,9 @@ run the Flutter build command directly to retry with that same version:
 ```powershell
 flutter build appbundle --release --dart-define-from-file=.env.json
 ```
+
+Because that retry is a direct Flutter command, commit only `pubspec.yaml`
+manually after the build succeeds.
 
 If you change the app, version, Firebase configuration, or signing setup after
 building, produce a fresh AAB before uploading.
