@@ -31,49 +31,46 @@ PlayerStats _stats({
 }
 
 void main() {
-  test(
-    'MVP is selected only when one player uniquely leads every category',
-    () {
-      final leader = _player('leader', 7);
-      final other = _player('other', 8);
-      final statsById = {
-        leader.id: _stats(
-          kills: 4,
-          blocks: 2,
-          aces: 2,
-          attackAttempts: 4,
-          serves: 5,
-          serviceErrors: 0,
-          ralliesPlayed: 20,
-          receptions: [3, 3],
-        ),
-        other.id: _stats(
-          kills: 1,
-          blocks: 1,
-          attackAttempts: 4,
-          serves: 5,
-          ralliesPlayed: 10,
-          receptions: [2, 1],
-        ),
-      };
+  test('MVP goes to the unique player leading the most categories', () {
+    final leader = _player('leader', 7);
+    final other = _player('other', 8);
+    final statsById = {
+      leader.id: _stats(
+        kills: 4,
+        blocks: 2,
+        aces: 2,
+        attackAttempts: 4,
+        serves: 5,
+        serviceErrors: 0,
+        ralliesPlayed: 20,
+        receptions: [3, 3],
+      ),
+      other.id: _stats(
+        kills: 1,
+        blocks: 1,
+        attackAttempts: 4,
+        serves: 5,
+        ralliesPlayed: 10,
+        receptions: [2, 1],
+      ),
+    };
 
-      final awards = calculatePlayerAwardLeaders(
-        players: [leader, other],
-        statsFor: (player) => statsById[player.id]!,
-        totalRallies: 30,
-      );
+    final awards = calculatePlayerAwardLeaders(
+      players: [leader, other],
+      statsFor: (player) => statsById[player.id]!,
+      totalRallies: 30,
+    );
 
-      expect(awards.mostPoints, [leader]);
-      expect(awards.bestAttacker, [leader]);
-      expect(awards.bestBlock, [leader]);
-      expect(awards.bestService, [leader]);
-      expect(awards.bestReceiver, [leader]);
-      expect(awards.mostInvolved, [leader]);
-      expect(awards.mvp, leader);
-    },
-  );
+    expect(awards.mostPoints, [leader]);
+    expect(awards.bestAttacker, [leader]);
+    expect(awards.bestBlock, [leader]);
+    expect(awards.bestService, [leader]);
+    expect(awards.bestReceiver, [leader]);
+    expect(awards.mostInvolved, [leader]);
+    expect(awards.mvp, leader);
+  });
 
-  test('a tied or split category prevents an MVP', () {
+  test('a category tie does not prevent a unique MVP', () {
     final first = _player('first', 7);
     final second = _player('second', 8);
     final statsById = {
@@ -102,7 +99,7 @@ void main() {
       totalRallies: 30,
     );
     expect(tied.bestBlock, [first, second]);
-    expect(tied.mvp, isNull);
+    expect(tied.mvp, first);
 
     statsById[second.id] = _stats(
       kills: 1,
@@ -118,6 +115,44 @@ void main() {
       totalRallies: 30,
     );
     expect(split.bestBlock, [second]);
-    expect(split.mvp, isNull);
+    expect(split.mvp, first);
   });
+
+  test(
+    'no MVP is selected when players lead the same number of categories',
+    () {
+      final first = _player('first', 7);
+      final second = _player('second', 8);
+      final statsById = {
+        first.id: _stats(
+          kills: 5,
+          blocks: 1,
+          serves: 5,
+          ralliesPlayed: 10,
+          receptions: [3, 3],
+        ),
+        second.id: _stats(
+          blocks: 2,
+          aces: 3,
+          serves: 3,
+          ralliesPlayed: 20,
+          receptions: [1],
+        ),
+      };
+
+      final awards = calculatePlayerAwardLeaders(
+        players: [first, second],
+        statsFor: (player) => statsById[player.id]!,
+        totalRallies: 30,
+      );
+
+      expect(awards.mostPoints, [first]);
+      expect(awards.bestAttacker, [first]);
+      expect(awards.bestBlock, [second]);
+      expect(awards.bestService, [second]);
+      expect(awards.bestReceiver, [first]);
+      expect(awards.mostInvolved, [second]);
+      expect(awards.mvp, isNull);
+    },
+  );
 }

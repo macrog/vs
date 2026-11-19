@@ -467,18 +467,18 @@ class _BestPlayerTile extends StatelessWidget {
                 child: Row(
                   children: [
                     Container(
-                      width: 30,
-                      height: 23,
+                      width: 28,
+                      height: 28,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: award.color.withAlpha(20),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: award.color.withAlpha(60)),
+                        color: scheme.surface,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: scheme.outlineVariant),
                       ),
                       child: Text(
-                        '#${player.number}',
+                        '${player.number}',
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: award.color,
+                          color: scheme.onSurfaceVariant,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -703,6 +703,7 @@ class _CurrentFormCard extends StatelessWidget {
                     value: '${team.pointsWon}–${team.pointsLost}',
                     valueColor: diffColor,
                     detail: '${pointDiff > 0 ? '+' : ''}$pointDiff',
+                    alignEnd: true,
                   ),
                 ),
               ],
@@ -755,27 +756,39 @@ class _FormMetric extends StatelessWidget {
     required this.value,
     this.valueColor,
     this.detail,
+    this.alignEnd = false,
   });
 
   final String label;
   final String value;
   final Color? valueColor;
   final String? detail;
+  final bool alignEnd;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: alignEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
       children: [
-        Text(label, style: text.bodySmall),
+        Text(
+          label,
+          textAlign: alignEnd ? TextAlign.end : null,
+          style: text.bodySmall,
+        ),
         const SizedBox(height: 2),
         Row(
+          mainAxisAlignment: alignEnd
+              ? MainAxisAlignment.end
+              : MainAxisAlignment.start,
           children: [
             Flexible(
               child: Text(
                 value,
                 overflow: TextOverflow.ellipsis,
+                textAlign: alignEnd ? TextAlign.end : null,
                 style: text.titleMedium?.copyWith(
                   color: valueColor,
                   fontWeight: FontWeight.bold,

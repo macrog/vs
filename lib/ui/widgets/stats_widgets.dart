@@ -146,7 +146,6 @@ class ReceptionBreakdownCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final colors = StatColors.of(context);
     final errorPct = reception.total == 0
         ? null
@@ -169,12 +168,6 @@ class ReceptionBreakdownCard extends StatelessWidget {
         fmtPct(errorPct),
         '(${reception.errors})',
         colors.them,
-      ),
-      (
-        S.averageReception,
-        fmtAvg(reception.average),
-        S.receptionRatingScale,
-        theme.colorScheme.onSurface,
       ),
     ];
 
@@ -314,7 +307,9 @@ class _QualityBreakdownCard extends StatelessWidget {
             const SizedBox(height: 12),
             LayoutBuilder(
               builder: (context, constraints) {
-                final columns = constraints.maxWidth >= 420
+                final columns = metrics.length == 3
+                    ? 3
+                    : constraints.maxWidth >= 420
                     ? min(metrics.length, 4)
                     : 2;
                 final width =

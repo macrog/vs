@@ -963,9 +963,6 @@ class S {
   static String get positivePct =>
       _t('Positive reception', 'Recepción positiva');
   static String get receptionRatingErrors => _t('Errors', 'Errores');
-  static String get averageReception =>
-      _t('Average reception', 'Media de recepción');
-  static String get receptionRatingScale => '(0–3)';
   static String get avgRating =>
       _t('Avg reception (0–3)', 'Media recepción (0–3)');
   static String get qualityPct =>

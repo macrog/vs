@@ -27,11 +27,21 @@ class PlayerAwardLeaders {
       bestReceiver,
       mostInvolved,
     ];
-    if (categories.any((leaders) => leaders.length != 1)) return null;
-    final player = categories.first.single;
-    return categories.every((leaders) => leaders.single.id == player.id)
-        ? player
-        : null;
+    final categoryWins = <String, int>{};
+    final playersById = <String, Player>{};
+    for (final leaders in categories) {
+      for (final player in leaders) {
+        playersById[player.id] = player;
+        categoryWins.update(player.id, (wins) => wins + 1, ifAbsent: () => 1);
+      }
+    }
+    if (categoryWins.isEmpty) return null;
+
+    final mostWins = categoryWins.values.reduce((a, b) => a > b ? a : b);
+    final winners = categoryWins.entries
+        .where((entry) => entry.value == mostWins)
+        .toList();
+    return winners.length == 1 ? playersById[winners.single.key] : null;
   }
 }
 
