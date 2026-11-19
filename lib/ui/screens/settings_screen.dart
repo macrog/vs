@@ -10,6 +10,7 @@ import '../../l10n/strings.dart';
 import '../../models/enums.dart';
 import '../../models/team.dart';
 import '../../voice/voice_button.dart';
+import 'guide_screen.dart';
 import '../store_scope.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/stats_widgets.dart';
@@ -185,6 +186,18 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ],
+          Card(
+            margin: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(Icons.menu_book_outlined),
+              title: Text(S.guide),
+              subtitle: Text(S.guideSubtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const GuideScreen())),
+            ),
+          ),
+          const SizedBox(height: 8),
           SectionTitle(S.language),
           Card(
             margin: EdgeInsets.zero,
