@@ -50,7 +50,7 @@ function createChangelog(existing, version, date, gitHistory) {
     .join('\n\n');
   if (!renderedSections) {
     throw new Error(
-      'No user-facing Conventional Commits were found since the last version update.',
+      'No user-facing Conventional Commits were found since the changelog baseline.',
     );
   }
 

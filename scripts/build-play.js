@@ -77,20 +77,24 @@ function getReleaseHistory() {
     );
   }
 
-  const recentCommits = run('git', [
+  let baseline = run('git', [
     'log',
-    '--first-parent',
-    '--format=%H%x09%s',
-  ], { capture: true }).split(/\r?\n/);
-  const releaseCommit = recentCommits
-    .map((line) => line.split('\t'))
-    .find(([, subject]) => subject === 'chore: build version update');
-  if (!releaseCommit) {
-    throw new Error(
-      'Could not find a previous "chore: build version update" commit to use as the changelog baseline.',
-    );
+    '-1',
+    '--format=%H',
+    '--',
+    'CHANGELOG.md',
+  ], { capture: true });
+  if (!baseline) {
+    baseline = run('git', [
+      'rev-list',
+      '--max-parents=0',
+      '--first-parent',
+      'HEAD',
+    ], { capture: true }).split(/\r?\n/)[0];
   }
-  const baseline = releaseCommit[0];
+  if (!baseline) {
+    throw new Error('Could not determine a changelog baseline from the Git history.');
+  }
 
   return run('git', [
     'log',

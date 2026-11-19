@@ -560,10 +560,12 @@ subjects on squash-merged PRs, for example
 `test:` commits are omitted from the user-facing changelog.
 
 `npm run build:play` reads first-parent commits on the synced default branch
-since the most recent `chore: build version update` commit. It creates or
-updates the root `CHANGELOG.md`, grouping entries under Added, Changed, Fixed,
-or Breaking changes. No Git tag is required; each successful build commit
-becomes the next baseline.
+since the most recent commit that changed `CHANGELOG.md`. On the first release,
+before a changelog exists, it uses the repository's initial commit as the
+baseline so the initial release includes the app's existing Conventional
+Commits. It creates or updates the root `CHANGELOG.md`, grouping entries under
+Added, Changed, Fixed, or Breaking changes. No Git tag is required; each
+successful build's changelog commit becomes the next baseline.
 
 ### 11.2 Build the Android App Bundle
 
