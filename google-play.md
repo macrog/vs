@@ -520,3 +520,89 @@ For each new version:
 3. Upload the resulting AAB to internal testing first; test it, then promote or
    upload it to production. Keep the same application ID, upload key, and
    Play App Signing setup.
+
+## 11. Google Play update for the current changes
+
+Use this checklist to package the current app changes as an update to the
+existing Play app (`com.volleystats.volleyball_stats`). Do not create a second
+Play app or change its application ID.
+
+### 11.1 Prepare the release build
+
+1. In Play Console, check the highest version code already uploaded to any
+   track. The current `pubspec.yaml` value is `1.0.0+1`; the number after `+`
+   is Android's version code and must be higher than every code already
+   uploaded. For example, use `1.0.1+2` only if `2` is greater than the highest
+   code in Play Console. Update `pubspec.yaml` before building.
+2. **Do not upload a bundle signed with the debug key.** The current
+   `android\app\build.gradle.kts` still selects the debug signing config for
+   release builds. Finish the upload-key setup in [Section 2.3](#23-create-the-play-upload-key)
+   and change the release build to use that upload key first. Keep
+   `android\key.properties` and the keystore backed up and private.
+3. Confirm `.env.json` and `android\app\google-services.json` are the intended
+   production Firebase configuration. Do not add
+   `--dart-define=FAKE_BILLING=true`.
+4. From the project root, run the checks:
+
+   ```powershell
+   flutter analyze
+   flutter test
+   ```
+
+### 11.2 Build the Android App Bundle
+
+After updating the version and configuring upload-key signing, build from the
+project root:
+
+```powershell
+flutter build appbundle --release --dart-define-from-file=.env.json
+```
+
+The bundle to upload is:
+
+```text
+build\app\outputs\bundle\release\app-release.aab
+```
+
+If you change the app, version, Firebase configuration, or signing setup after
+building, build a fresh AAB before uploading.
+
+### 11.3 Upload and test on Internal testing
+
+1. In Play Console, open **Testing > Internal testing** and create a new
+   release for the existing app.
+2. Upload `build\app\outputs\bundle\release\app-release.aab`. If Play Console
+   offers the already-tested artifact for a later track, use that same artifact
+   instead of rebuilding it.
+3. Add release notes in each language you support; a draft for this update is
+   below. Review the release and start the internal rollout.
+4. Install the update from the tester opt-in link using the tester's Google
+   account. Verify sign-in and sync, match recording, the guide, player
+   statistics (including Reliability), PDF export, and Premium behavior. Check
+   that existing user data remains available.
+5. Fix any issues and repeat with a higher version code and a new AAB. Do not
+   promote a build that has not passed testing.
+
+### 11.4 Promote the tested update to Production
+
+1. In Play Console, open **Testing and release > Production** and create a
+   release.
+2. Select the exact AAB that passed Internal testing, or upload a newer,
+   separately tested AAB with a higher version code.
+3. Add the release notes, review Play Console's warnings, and submit the
+   release for review. Choose the rollout percentage or countries as intended.
+4. After approval, monitor the release status, crashes and user feedback in
+   Play Console. Confirm the public Play listing installs and launches the
+   released version.
+
+Suggested release notes (edit these if any feature is already in the live
+version):
+
+```text
+<en-US>
+New: a bilingual in-app guide, expanded player statistics with Reliability, and improved Best Players insights and table readability.
+</en-US>
+<es-ES>
+Novedades: guía integrada bilingüe, estadísticas de jugador ampliadas con Fiabilidad y mejoras en Mejores jugadores y en la lectura de las tablas.
+</es-ES>
+```
