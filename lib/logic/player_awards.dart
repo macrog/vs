@@ -8,7 +8,7 @@ class PlayerAwardLeaders {
     required this.bestBlock,
     required this.bestService,
     required this.bestReceiver,
-    required this.mostInvolved,
+    required this.mostReliable,
   });
 
   final List<Player> mostPoints;
@@ -16,7 +16,7 @@ class PlayerAwardLeaders {
   final List<Player> bestBlock;
   final List<Player> bestService;
   final List<Player> bestReceiver;
-  final List<Player> mostInvolved;
+  final List<Player> mostReliable;
 
   Player? get mvp {
     final categories = [
@@ -25,13 +25,23 @@ class PlayerAwardLeaders {
       bestBlock,
       bestService,
       bestReceiver,
-      mostInvolved,
+      mostReliable,
     ];
-    if (categories.any((leaders) => leaders.length != 1)) return null;
-    final player = categories.first.single;
-    return categories.every((leaders) => leaders.single.id == player.id)
-        ? player
-        : null;
+    final categoryWins = <String, int>{};
+    final playersById = <String, Player>{};
+    for (final leaders in categories) {
+      for (final player in leaders) {
+        playersById[player.id] = player;
+        categoryWins.update(player.id, (wins) => wins + 1, ifAbsent: () => 1);
+      }
+    }
+    if (categoryWins.isEmpty) return null;
+
+    final mostWins = categoryWins.values.reduce((a, b) => a > b ? a : b);
+    final winners = categoryWins.entries
+        .where((entry) => entry.value == mostWins)
+        .toList();
+    return winners.length == 1 ? playersById[winners.single.key] : null;
   }
 }
 
@@ -39,6 +49,7 @@ PlayerAwardLeaders calculatePlayerAwardLeaders({
   required Iterable<Player> players,
   required PlayerStats Function(Player) statsFor,
   required int totalRallies,
+  required int teamOtherErrors,
 }) {
   final roster = players.toList();
 
@@ -72,6 +83,25 @@ PlayerAwardLeaders calculatePlayerAwardLeaders({
     ),
     bestService: leadersFor((stats) => stats.serveEfficiencyPct),
     bestReceiver: leadersFor((stats) => stats.reception.contributionScore),
-    mostInvolved: leadersFor((stats) => stats.involvementPct(totalRallies)),
+    mostReliable: leadersFor(
+      (stats) => reliabilityScore(
+        stats,
+        totalRallies: totalRallies,
+        teamOtherErrors: teamOtherErrors,
+      ),
+    ),
   );
+}
+
+double? reliabilityScore(
+  PlayerStats stats, {
+  required int totalRallies,
+  required int teamOtherErrors,
+}) {
+  final involvement = stats.involvementPct(totalRallies);
+  if (involvement == null || involvement == 0) return null;
+  final errorShare = teamOtherErrors == 0
+      ? 0.0
+      : stats.otherErrors / teamOtherErrors;
+  return involvement * (1 - errorShare);
 }

@@ -31,6 +31,10 @@ void main() {
   testWidgets('reception quality metrics are grouped in one card', (
     tester,
   ) async {
+    tester.view
+      ..physicalSize = const Size(311, 1000)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final reception = ReceptionStats()
       ..add(3)
       ..add(2)
@@ -50,16 +54,25 @@ void main() {
     expect(find.text('(1)'), findsNWidgets(2));
     expect(find.text('(2)'), findsOneWidget);
     expect(find.text(S.receptionRatingErrors), findsOneWidget);
-    expect(find.text(S.averageReception), findsOneWidget);
-    expect(find.text(S.receptionRatingScale), findsOneWidget);
-    expect(find.text('1.40'), findsOneWidget);
+    expect(find.text('1.40'), findsNothing);
+    final receptionCard = find.byType(ReceptionBreakdownCard);
+    final metricLabels = [S.perfectPct, S.positivePct, S.receptionRatingErrors]
+        .map(
+          (label) => tester
+              .getTopLeft(
+                find.descendant(of: receptionCard, matching: find.text(label)),
+              )
+              .dy,
+        );
+    expect(metricLabels.toSet(), hasLength(1));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('attack and service breakdowns show shares and totals', (
     tester,
   ) async {
     tester.view
-      ..physicalSize = const Size(360, 1000)
+      ..physicalSize = const Size(311, 1000)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final team = TeamStats()
@@ -98,6 +111,15 @@ void main() {
     expect(find.text('(2)'), findsNWidgets(2));
     expect(find.text('(1)'), findsOneWidget);
     expect(find.text('(7)'), findsOneWidget);
+    final attackCard = find.byType(AttackQualityBreakdownCard);
+    final attackMetricLabels = [S.kills, S.attackErrors, S.inPlay].map(
+      (label) => tester
+          .getTopLeft(
+            find.descendant(of: attackCard, matching: find.text(label)),
+          )
+          .dy,
+    );
+    expect(attackMetricLabels.toSet(), hasLength(1));
     expect(tester.takeException(), isNull);
   });
 
@@ -176,6 +198,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(S.currentForm.toUpperCase()), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.text(S.pointsWL)).textAlign,
+        TextAlign.end,
+      );
       expect(find.text(S.teamStats), findsNothing);
       expect(find.text(S.errorComparison), findsOneWidget);
       expect(find.text(S.ourErrors), findsOneWidget);
@@ -189,6 +215,7 @@ void main() {
         scrollable: _listOf(DashboardScreen),
       );
       expect(find.text(S.bestPlayers), findsOneWidget);
+      expect(find.text(S.mostReliable), findsOneWidget);
       expect(find.text(S.mvp), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.drag(_listOf(DashboardScreen), const Offset(0, 5000));

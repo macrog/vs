@@ -13,6 +13,14 @@ import 'package:volleyball_stats/ui/theme.dart';
 import 'package:volleyball_stats/ui/widgets/set_analysis.dart';
 import 'package:volleyball_stats/ui/widgets/stats_widgets.dart';
 
+DataTable _numberHeaderTable(WidgetTester tester) => tester
+    .widgetList<DataTable>(find.byType(DataTable))
+    .firstWhere((table) => table.columns.length > 1 && table.rows.isEmpty);
+
+DataTable _numberRowsTable(WidgetTester tester) => tester
+    .widgetList<DataTable>(find.byType(DataTable))
+    .firstWhere((table) => table.columns.length > 1 && table.rows.isNotEmpty);
+
 void main() {
   test('team statistics omit reception contribution score', () {
     final items = teamStatItems(TeamStats());
@@ -61,6 +69,51 @@ void main() {
     );
     expect(find.text('Eva').hitTestable(), findsOneWidget);
     expect(find.text(S.colInv).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('table headings stay fixed while its rows scroll', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(1080, 2340)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final players = [
+      for (var number = 1; number <= 20; number++)
+        Player(id: '$number', name: 'Player $number', number: number),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: PlayerStatsTable(players: players, report: StatsReport()),
+          ),
+        ),
+      ),
+    );
+
+    final header = find.text(S.colPlayer);
+    final pointsHeader = find.text(S.colPts);
+    final headerTop = tester.getTopLeft(header).dy;
+    final pointsHeaderTop = tester.getTopLeft(pointsHeader).dy;
+    final firstRowTop = tester.getTopLeft(find.text('#1')).dy;
+    final rowsScroll = find
+        .descendant(
+          of: find.byType(PlayerStatsTable),
+          matching: find.byType(SingleChildScrollView),
+        )
+        .at(1);
+
+    await tester.drag(rowsScroll, const Offset(0, -200));
+    await tester.pumpAndSettle();
+
+    expect(tester.getTopLeft(header).dy, headerTop);
+    expect(tester.getTopLeft(pointsHeader).dy, pointsHeaderTop);
+    expect(tester.getTopLeft(find.text('#1')).dy, lessThan(firstRowTop));
+    expect(header.hitTestable(), findsOneWidget);
+    expect(pointsHeader.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   test('role palettes use distinct colors in every app theme', () {
@@ -190,11 +243,10 @@ void main() {
       ),
     );
 
-    final numberTable = tester
-        .widgetList<DataTable>(find.byType(DataTable))
-        .last;
+    final numberTable = _numberRowsTable(tester);
     final labels = [
-      for (final column in numberTable.columns) (column.label as Text).data,
+      for (final column in _numberHeaderTable(tester).columns)
+        (column.label as Text).data,
     ];
     final receptionColumn = labels.indexOf(S.colRec);
     final errorColumn = labels.indexOf(S.colRE);
@@ -202,8 +254,13 @@ void main() {
     final rcsColumn = labels.indexOf(S.colRcs);
     final otherErrorColumn = labels.indexOf(S.colOE);
     final otherErrorPctColumn = labels.indexOf(S.colOEPct);
+    final involvementColumn = labels.indexOf(S.colInv);
+    final reliabilityColumn = labels.indexOf(S.colReliability);
     final playerWith8ErrorsRow = players.indexWhere(
       (player) => player.id == players[0].id,
+    );
+    final playerWith24ErrorsRow = players.indexWhere(
+      (player) => player.id == players[1].id,
     );
     final zeroErrorRow = players.indexWhere(
       (player) => player.id == players[2].id,
@@ -212,9 +269,11 @@ void main() {
     expect(errorColumn, receptionColumn + 1);
     expect(rcsColumn, qualityColumn + 1);
     expect(otherErrorColumn, rcsColumn + 1);
-    expect(otherErrorColumn, numberTable.columns.length - 3);
-    expect(otherErrorPctColumn, numberTable.columns.length - 2);
-    expect(labels.last, S.colInv);
+    expect(otherErrorColumn, numberTable.columns.length - 4);
+    expect(otherErrorPctColumn, numberTable.columns.length - 3);
+    expect(involvementColumn, numberTable.columns.length - 2);
+    expect(reliabilityColumn, numberTable.columns.length - 1);
+    expect(labels.last, S.colReliability);
     expect(
       (numberTable.rows[playerWith8ErrorsRow].cells[otherErrorColumn].child
               as Text)
@@ -223,6 +282,18 @@ void main() {
     );
     expect(
       (numberTable.rows[playerWith8ErrorsRow].cells[otherErrorPctColumn].child
+              as Text)
+          .data,
+      '25.0%',
+    );
+    expect(
+      (numberTable.rows[playerWith8ErrorsRow].cells[reliabilityColumn].child
+              as Text)
+          .data,
+      '75.0%',
+    );
+    expect(
+      (numberTable.rows[playerWith24ErrorsRow].cells[reliabilityColumn].child
               as Text)
           .data,
       '25.0%',
@@ -239,6 +310,11 @@ void main() {
       (numberTable.rows[zeroErrorRow].cells[otherErrorColumn].child as Text)
           .data,
       '0',
+    );
+    expect(
+      (numberTable.rows[zeroErrorRow].cells[reliabilityColumn].child as Text)
+          .data,
+      '100.0%',
     );
   });
 
@@ -287,11 +363,9 @@ void main() {
       ),
     );
 
-    DataTable table() =>
-        tester.widgetList<DataTable>(find.byType(DataTable)).last;
-    final acsColumn = table().columns.indexWhere(
-      (column) => (column.label as Text).data == S.colAcs,
-    );
+    DataTable table() => _numberRowsTable(tester);
+    final acsColumn = _numberHeaderTable(tester).columns
+        .indexWhere((column) => (column.label as Text).data == S.colAcs);
     expect(acsColumn, greaterThan(0));
     expect((table().rows[1].cells[acsColumn].child as Text).data, '2.89');
 
@@ -343,11 +417,13 @@ void main() {
         ),
       );
 
-      final table = tester.widgetList<DataTable>(find.byType(DataTable)).last;
+      final table = _numberRowsTable(tester);
       final labels = [
-        for (final column in table.columns) (column.label as Text).data,
+        for (final column in _numberHeaderTable(tester).columns)
+          (column.label as Text).data,
       ];
-      expect(labels.last, S.colInv);
+      expect(labels[labels.length - 2], S.colInv);
+      expect(labels.last, S.colReliability);
       final involvementColumn = labels.indexOf(S.colInv);
       Text cellFor(String playerId) {
         final row = players.indexWhere((player) => player.id == playerId);
