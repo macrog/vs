@@ -808,6 +808,56 @@ class _PlayerStatsTableState extends State<PlayerStatsTable> {
   /// 0 is the player column, 1.. the stat columns; null keeps the given order.
   int? _sortColumn;
   bool _ascending = true;
+  final _headerScrollController = ScrollController();
+  final _bodyScrollController = ScrollController();
+  final _rowsScrollController = ScrollController();
+  bool _syncingHorizontalScroll = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _headerScrollController.addListener(_syncHeaderToBody);
+    _bodyScrollController.addListener(_syncBodyToHeader);
+  }
+
+  @override
+  void dispose() {
+    _headerScrollController
+      ..removeListener(_syncHeaderToBody)
+      ..dispose();
+    _bodyScrollController
+      ..removeListener(_syncBodyToHeader)
+      ..dispose();
+    _rowsScrollController.dispose();
+    super.dispose();
+  }
+
+  void _syncHeaderToBody() =>
+      _syncHorizontalScroll(_headerScrollController, _bodyScrollController);
+
+  void _syncBodyToHeader() =>
+      _syncHorizontalScroll(_bodyScrollController, _headerScrollController);
+
+  void _syncHorizontalScroll(ScrollController source, ScrollController target) {
+    if (_syncingHorizontalScroll ||
+        !source.hasClients ||
+        !target.hasClients ||
+        !source.position.hasContentDimensions ||
+        !target.position.hasContentDimensions) {
+      return;
+    }
+    final offset = source.offset
+        .clamp(target.position.minScrollExtent, target.position.maxScrollExtent)
+        .toDouble();
+    if (offset == target.offset) return;
+
+    _syncingHorizontalScroll = true;
+    try {
+      target.jumpTo(offset);
+    } finally {
+      _syncingHorizontalScroll = false;
+    }
+  }
 
   void _sort(int column, bool ascending) => setState(() {
     _sortColumn = column;
@@ -846,81 +896,34 @@ class _PlayerStatsTableState extends State<PlayerStatsTable> {
     final players = _sorted(columns);
     ValueChanged<bool?>? select(Player p) =>
         onTap == null ? null : (_) => onTap(p);
-    // Both tables share row heights so their rows line up.
     const headingHeight = 40.0;
     const rowHeight = 48.0;
+    const playerColumnWidth = 128.0;
+    const numberColumnWidth = 96.0;
 
-    // The player column stays put while the numbers scroll sideways.
-    final playerColumn = DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(
-          right: BorderSide(color: theme.colorScheme.outlineVariant),
+    final playerHeader = DataTable(
+      showCheckboxColumn: false,
+      horizontalMargin: 0,
+      columnSpacing: 0,
+      headingRowHeight: headingHeight,
+      dataRowMinHeight: rowHeight,
+      dataRowMaxHeight: rowHeight,
+      sortColumnIndex: _sortColumn == 0 ? 0 : null,
+      sortAscending: _ascending,
+      columns: [
+        DataColumn(
+          label: Text(S.colPlayer),
+          columnWidth: const FixedColumnWidth(playerColumnWidth),
+          onSort: (_, asc) => _sort(0, asc),
         ),
-      ),
-      child: DataTable(
-        showCheckboxColumn: false,
-        horizontalMargin: 12,
-        columnSpacing: 0,
-        headingRowHeight: headingHeight,
-        dataRowMinHeight: rowHeight,
-        dataRowMaxHeight: rowHeight,
-        sortColumnIndex: _sortColumn == 0 ? 0 : null,
-        sortAscending: _ascending,
-        columns: [
-          DataColumn(
-            label: Text(S.colPlayer),
-            onSort: (_, asc) => _sort(0, asc),
-          ),
-        ],
-        rows: [
-          for (final p in players)
-            DataRow(
-              onSelectChanged: select(p),
-              cells: [
-                DataCell(
-                  SizedBox(
-                    width: 88,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '#${p.number}',
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            if (p.role case final role?) ...[
-                              const SizedBox(width: 4),
-                              PlayerRoleBadge(role: role, compact: true),
-                            ],
-                          ],
-                        ),
-                        Text(
-                          p.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-        ],
-      ),
+      ],
+      rows: const [],
     );
 
-    final numbers = DataTable(
+    final numbersHeader = DataTable(
       showCheckboxColumn: false,
-      columnSpacing: 16,
-      horizontalMargin: 12,
+      columnSpacing: 0,
+      horizontalMargin: 0,
       headingRowHeight: headingHeight,
       dataRowMinHeight: rowHeight,
       dataRowMaxHeight: rowHeight,
@@ -931,9 +934,88 @@ class _PlayerStatsTableState extends State<PlayerStatsTable> {
           DataColumn(
             label: Text(c.label),
             numeric: true,
+            columnWidth: const FixedColumnWidth(numberColumnWidth),
             onSort: (_, asc) => _sort(i + 1, asc),
           ),
       ],
+      rows: const [],
+    );
+
+    final playerRows = DataTable(
+      showCheckboxColumn: false,
+      horizontalMargin: 0,
+      columnSpacing: 0,
+      headingRowHeight: 0,
+      dataRowMinHeight: rowHeight,
+      dataRowMaxHeight: rowHeight,
+      columns: [
+        DataColumn(
+          label: Semantics(label: S.colPlayer, child: const SizedBox.shrink()),
+          columnWidth: const FixedColumnWidth(playerColumnWidth),
+        ),
+      ],
+      rows: [
+        for (final p in players)
+          DataRow(
+            onSelectChanged: select(p),
+            cells: [
+              DataCell(
+                SizedBox(
+                  width: playerColumnWidth,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '#${p.number}',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          if (p.role case final role?) ...[
+                            const SizedBox(width: 4),
+                            PlayerRoleBadge(role: role, compact: true),
+                          ],
+                        ],
+                      ),
+                      Text(
+                        p.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+
+    final numberRows = DataTable(
+      showCheckboxColumn: false,
+      columnSpacing: 0,
+      horizontalMargin: 0,
+      headingRowHeight: 0,
+      dataRowMinHeight: rowHeight,
+      dataRowMaxHeight: rowHeight,
+      columns: List<DataColumn>.generate(
+        columns.length,
+        (index) => DataColumn(
+          label: Semantics(
+            label: columns[index].label,
+            child: const SizedBox.shrink(),
+          ),
+          numeric: true,
+          columnWidth: const FixedColumnWidth(numberColumnWidth),
+        ),
+      ),
       rows: [
         for (final p in players)
           () {
@@ -946,20 +1028,69 @@ class _PlayerStatsTableState extends State<PlayerStatsTable> {
       ],
     );
 
+    const maxVisibleRows = 8;
+    final visibleRows = min(players.length, maxVisibleRows);
+    final rowsHeight = visibleRows * rowHeight;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            playerColumn,
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  right: BorderSide(color: theme.colorScheme.outlineVariant),
+                ),
+              ),
+              child: playerHeader,
+            ),
             Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: numbers,
+              child: Scrollbar(
+                controller: _headerScrollController,
+                child: SingleChildScrollView(
+                  controller: _headerScrollController,
+                  scrollDirection: Axis.horizontal,
+                  child: numbersHeader,
+                ),
               ),
             ),
           ],
+        ),
+        SizedBox(
+          height: rowsHeight,
+          child: Scrollbar(
+            controller: _rowsScrollController,
+            child: SingleChildScrollView(
+              controller: _rowsScrollController,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(
+                        right: BorderSide(
+                          color: theme.colorScheme.outlineVariant,
+                        ),
+                      ),
+                    ),
+                    child: playerRows,
+                  ),
+                  Expanded(
+                    child: Scrollbar(
+                      controller: _bodyScrollController,
+                      child: SingleChildScrollView(
+                        controller: _bodyScrollController,
+                        scrollDirection: Axis.horizontal,
+                        child: numberRows,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
         Padding(
           padding: const EdgeInsets.only(top: 8),
