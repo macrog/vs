@@ -530,19 +530,15 @@ Play app or change its application ID.
 ### 11.1 Prepare the release build
 
 1. In Play Console, check the highest version code already uploaded to any
-   track. The current `pubspec.yaml` value is `1.0.0+1`; the number after `+`
-   is Android's version code and must be higher than every code already
-   uploaded. For example, use `1.0.1+2` only if `2` is greater than the highest
-   code in Play Console. Update `pubspec.yaml` before building.
-2. **Do not upload a bundle signed with the debug key.** The current
-   `android\app\build.gradle.kts` still selects the debug signing config for
-   release builds. Finish the upload-key setup in [Section 2.3](#23-create-the-play-upload-key)
-   and change the release build to use that upload key first. Keep
-   `android\key.properties` and the keystore backed up and private.
-3. Confirm `.env.json` and `android\app\google-services.json` are the intended
-   production Firebase configuration. Do not add
-   `--dart-define=FAKE_BILLING=true`.
-4. From the project root, run the checks:
+   track. `npm run build:play` increments both the patch version and the build
+   number in `pubspec.yaml` (for example, `1.0.0+1` becomes `1.0.1+2`).
+   Confirm the resulting build number will be higher than every code uploaded
+   to Play. If it will not, update the version in `pubspec.yaml` first.
+2. The command applies the `gradle official build ready` stash, then builds
+   using its release-signing configuration. It keeps the stash as a backup.
+   The command requires `.env.json`, `android\app\google-services.json`, and
+   `android\key.properties`. Keep the keystore and key properties private.
+3. Before building, run the checks from the project root:
 
    ```powershell
    flutter analyze
@@ -551,21 +547,35 @@ Play app or change its application ID.
 
 ### 11.2 Build the Android App Bundle
 
-After updating the version and configuring upload-key signing, build from the
-project root:
+From the project root, run:
 
 ```powershell
-flutter build appbundle --release --dart-define-from-file=.env.json
+npm run build:play
 ```
 
-The bundle to upload is:
+This command refuses to proceed if the named stash is missing/ambiguous, the
+stash changes files other than `android\app\build.gradle.kts`, that Gradle file
+or `pubspec.yaml` has local edits, release signing is not configured, or
+required local Firebase/signing files are missing. If the stash conflicts,
+resolve the Gradle conflict manually, verify release signing, update
+`pubspec.yaml` to a new version, and run the Flutter build command directly.
+The script does not enable fake billing.
+
+The resulting bundle is:
 
 ```text
 build\app\outputs\bundle\release\app-release.aab
 ```
 
+If the build fails after the version has been incremented, fix the problem and
+run the Flutter build command directly to retry with that same version:
+
+```powershell
+flutter build appbundle --release --dart-define-from-file=.env.json
+```
+
 If you change the app, version, Firebase configuration, or signing setup after
-building, build a fresh AAB before uploading.
+building, produce a fresh AAB before uploading.
 
 ### 11.3 Upload and test on Internal testing
 
