@@ -1,0 +1,16 @@
+# Changelog
+
+## [1.0.2+3] - 2026-11-19
+
+### Added
+- change sign in key
+- provide api key as env var
+- home away, more stats (#1)
+- timeouts, cards, more stats (#2)
+- game order and stats, radar chart, libero changes (#3)
+- style adjustments (#4)
+- revamp and stats (#5)
+- google play changes (#6)
+- fix broken test
+- add gplay images
+- home revamp, add guide, add stats, mvp selection (#7)
