@@ -529,22 +529,41 @@ Play app or change its application ID.
 
 ### 11.1 Prepare the release build
 
-1. In Play Console, check the highest version code already uploaded to any
+1. Fetch/pull the latest changes and run the release command from the
+   repository's default branch. The command checks that your local branch is
+   synced with `origin` and that the working tree is clean.
+2. In Play Console, check the highest version code already uploaded to any
    track. `npm run build:play` increments both the patch version and the build
    number in `pubspec.yaml` (for example, `1.0.0+1` becomes `1.0.1+2`).
    Confirm the resulting build number will be higher than every code uploaded
-   to Play. If it will not, update the version in `pubspec.yaml` first.
-2. Apply the `gradle official build ready` stash once and commit the
+   to Play. If it will not, commit a higher version code in `pubspec.yaml`
+   before running the build command.
+3. Apply the `gradle official build ready` stash once and commit the
    `android\app\build.gradle.kts` release-signing configuration. The build
    command does not apply stashes. It requires `.env.json`,
    `android\app\google-services.json`, and `android\key.properties`. Keep the
    keystore and key properties private.
-3. Before building, run the checks from the project root:
+4. Before building, run the checks from the project root:
 
    ```powershell
    flutter analyze
    flutter test
+   npm run test:changelog
    ```
+
+### 11.1.1 Changelog generation
+
+Use [Conventional Commit 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
+subjects on squash-merged PRs, for example
+`feat(guide): add in-app guide`, `fix(stats): handle empty sets`, or
+`refactor(table): simplify sorting`. `build:`, `chore:`, `ci:`, `docs:`, and
+`test:` commits are omitted from the user-facing changelog.
+
+`npm run build:play` reads first-parent commits on the synced default branch
+since the most recent `chore: build version update` commit. It creates or
+updates the root `CHANGELOG.md`, grouping entries under Added, Changed, Fixed,
+or Breaking changes. No Git tag is required; each successful build commit
+becomes the next baseline.
 
 ### 11.2 Build the Android App Bundle
 
@@ -554,13 +573,18 @@ From the project root, run:
 npm run build:play
 ```
 
-This command refuses to proceed if `android\app\build.gradle.kts` or
-`pubspec.yaml` has local edits, release signing is not configured, or required
-local Firebase/signing files are missing. Commit the release-signing change
-before running it. After the AAB builds successfully, the script commits only
-`pubspec.yaml` with the message `chore: ubild version update`; other staged
-changes are left untouched. If the build fails, it does not create that
-version commit. The script does not enable fake billing.
+This command refuses to proceed if the working tree is dirty, the current
+branch is not the synced default branch, the release signing is not configured,
+the changelog history contains malformed subjects or no user-facing changes,
+or required local Firebase/signing files are missing. Commit the
+release-signing change before running it. After the AAB builds successfully,
+it creates the version's changelog entry and commits only `pubspec.yaml` and
+`CHANGELOG.md` with `chore: build version update`; unrelated staged changes
+are not included. If the build fails, the script restores the previous
+`pubspec.yaml` and does not update or commit the changelog. If Git cannot
+create the commit after a successful build, the AAB remains built and the
+version/changelog files are left for you to commit. The script does not enable
+fake billing.
 
 The resulting bundle is:
 
@@ -568,15 +592,9 @@ The resulting bundle is:
 build\app\outputs\bundle\release\app-release.aab
 ```
 
-If the build fails after the version has been incremented, fix the problem and
-run the Flutter build command directly to retry with that same version:
-
-```powershell
-flutter build appbundle --release --dart-define-from-file=.env.json
-```
-
-Because that retry is a direct Flutter command, commit only `pubspec.yaml`
-manually after the build succeeds.
+If Flutter reports a build failure, the script restores the previous
+`pubspec.yaml` and leaves `CHANGELOG.md` unchanged. Fix the issue and rerun
+`npm run build:play`.
 
 If you change the app, version, Firebase configuration, or signing setup after
 building, produce a fresh AAB before uploading.
@@ -609,14 +627,5 @@ building, produce a fresh AAB before uploading.
    Play Console. Confirm the public Play listing installs and launches the
    released version.
 
-Suggested release notes (edit these if any feature is already in the live
-version):
-
-```text
-<en-US>
-New: a bilingual in-app guide, expanded player statistics with Reliability, and improved Best Players insights and table readability.
-</en-US>
-<es-ES>
-Novedades: guía integrada bilingüe, estadísticas de jugador ampliadas con Fiabilidad y mejoras en Mejores jugadores y en la lectura de las tablas.
-</es-ES>
-```
+Use the new version's entries from `CHANGELOG.md` as the basis for release
+notes in Play Console. Translate the highlights for each store-listing language.
