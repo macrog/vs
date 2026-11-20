@@ -7,7 +7,7 @@ import '../store_scope.dart';
 import '../theme.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/stats_widgets.dart';
-import '../widgets/tab_page_heading.dart';
+import '../widgets/tab_page_summary.dart';
 
 class TeamsScreen extends StatelessWidget {
   const TeamsScreen({super.key});
@@ -51,8 +51,7 @@ class TeamsScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 104),
           children: [
-            TabPageHeading(
-              title: S.navTeams,
+            TabPageSummary(
               subtitle: S.teamsSubtitle,
               badge: S.teamCount(club.teams.length),
             ),

@@ -8,7 +8,7 @@ import '../store_scope.dart';
 import '../theme.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/player_role_badge.dart';
-import '../widgets/tab_page_heading.dart';
+import '../widgets/tab_page_summary.dart';
 import 'player_stats_screen.dart';
 
 /// The club's "bench": every player, regardless of team.
@@ -248,8 +248,7 @@ class _PlayersScreenState extends State<PlayersScreen> {
             ],
             Padding(
               padding: const EdgeInsets.only(top: 12),
-              child: TabPageHeading(
-                title: S.navPlayers,
+              child: TabPageSummary(
                 subtitle: team?.name ?? S.allPlayers,
                 badge: S.activePlayersCount(allPlayers.length),
               ),

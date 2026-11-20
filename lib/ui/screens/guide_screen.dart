@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/strings.dart';
@@ -22,6 +24,13 @@ class _GuideScreenState extends State<GuideScreen> {
     'assets/guide/08_end_set_menu.png',
     null,
   ];
+
+  static const Map<int, String> _spanishGifs = {
+    3: 'assets/guide/service-reception-es.gif',
+    4: 'assets/guide/attack-in-play-es.gif',
+    5: 'assets/guide/attack-kill-es.gif',
+    6: 'assets/guide/attack-error-es.gif',
+  };
 
   final _pages = PageController();
   int _currentPage = 0;
@@ -86,7 +95,16 @@ class _GuideScreenState extends State<GuideScreen> {
                 itemCount: _images.length,
                 onPageChanged: (page) => setState(() => _currentPage = page),
                 itemBuilder: (context, page) {
-                  final image = _images[page];
+                  final gif = S.lang == AppLanguage.es
+                      ? _spanishGifs[page]
+                      : null;
+                  final image = gif ?? _images[page];
+                  final imageWidth = gif == null
+                      ? 240.0
+                      : math
+                            .min(320.0, MediaQuery.sizeOf(context).width - 40)
+                            .toDouble();
+                  final imageHeight = gif == null ? 450.0 : imageWidth * 2.18;
                   return SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
                     child: Column(
@@ -132,8 +150,8 @@ class _GuideScreenState extends State<GuideScreen> {
                                     onTap: () => _showImage(image),
                                     child: Image.asset(
                                       image,
-                                      width: 240,
-                                      height: 450,
+                                      width: imageWidth,
+                                      height: imageHeight,
                                       fit: BoxFit.contain,
                                       semanticLabel: S.guidePageTitle(page),
                                     ),

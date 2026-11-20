@@ -18,7 +18,10 @@ import '../widgets/stats_widgets.dart';
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  Future<void> _editCategory(BuildContext context, AgeCategory? category) async {
+  Future<void> _editCategory(
+    BuildContext context,
+    AgeCategory? category,
+  ) async {
     final store = StoreScope.read(context);
     final result = await showDialog<({String name, int minAge, int? maxAge})>(
       context: context,
@@ -26,14 +29,25 @@ class SettingsScreen extends StatelessWidget {
     );
     if (result == null) return;
     if (category == null) {
-      store.addCategory(name: result.name, minAge: result.minAge, maxAge: result.maxAge);
+      store.addCategory(
+        name: result.name,
+        minAge: result.minAge,
+        maxAge: result.maxAge,
+      );
     } else {
-      store.updateCategory(category,
-          name: result.name, minAge: result.minAge, maxAge: result.maxAge);
+      store.updateCategory(
+        category,
+        name: result.name,
+        minAge: result.minAge,
+        maxAge: result.maxAge,
+      );
     }
   }
 
-  Future<void> _deleteCategory(BuildContext context, AgeCategory category) async {
+  Future<void> _deleteCategory(
+    BuildContext context,
+    AgeCategory category,
+  ) async {
     final store = StoreScope.read(context);
     final ok = await confirmAction(
       context,
@@ -58,7 +72,11 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _sendEmail(BuildContext context, Future<void> Function() send, String done) async {
+  Future<void> _sendEmail(
+    BuildContext context,
+    Future<void> Function() send,
+    String done,
+  ) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await send();
@@ -85,9 +103,14 @@ class SettingsScreen extends StatelessWidget {
           onSubmitted: (v) => Navigator.pop(ctx, v),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(S.cancel)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(S.cancel),
+          ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+            ),
             onPressed: () => Navigator.pop(ctx, controller.text),
             child: Text(S.delete),
           ),
@@ -113,18 +136,26 @@ class SettingsScreen extends StatelessWidget {
       password = await _askPassword(context);
       if (password == null || password.isEmpty || !context.mounted) return;
     }
-    unawaited(showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
-    ));
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()),
+      ),
+    );
     try {
       await Account.deleteAccount(password: password);
     } catch (e) {
       debugPrint('Account deletion failed: $e');
-      messenger.showSnackBar(SnackBar(
-        content: Text(Account.isWrongPassword(e) ? S.wrongPassword : S.deleteAccountFailed),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            Account.isWrongPassword(e)
+                ? S.wrongPassword
+                : S.deleteAccountFailed,
+          ),
+        ),
+      );
     }
     // After a successful deletion the app returns to the sign-in screen.
     if (navigator.mounted) navigator.pop();
@@ -135,159 +166,186 @@ class SettingsScreen extends StatelessWidget {
     final store = StoreScope.of(context);
     final selected = store.languageSetting;
     return Scaffold(
-      appBar: AppBar(title: Text(S.navSettings)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (store.accountEmail case final email?) ...[
-            SectionTitle(S.account),
-            Card(
-              margin: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.account_circle_outlined),
-                    title: Text(email),
-                    subtitle: Text(
-                        '${S.signedInWith(google: Account.usesGoogle)} ${S.accountHint}'),
-                  ),
-                  if (Account.needsVerification)
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (store.accountEmail case final email?) ...[
+              SectionTitle(S.account),
+              Card(
+                margin: EdgeInsets.zero,
+                child: Column(
+                  children: [
                     ListTile(
-                      leading: const Icon(Icons.mark_email_unread_outlined),
-                      title: Text(S.confirmEmail),
-                      subtitle: Text(S.confirmEmailHint(email)),
-                      trailing: TextButton(
-                        onPressed: () => _sendEmail(
-                            context, Account.resendVerification, S.verificationSent),
-                        child: Text(S.resend),
+                      leading: const Icon(Icons.account_circle_outlined),
+                      title: Text(email),
+                      subtitle: Text(
+                        '${S.signedInWith(google: Account.usesGoogle)} ${S.accountHint}',
                       ),
                     ),
-                  if (Account.usesPassword)
+                    if (Account.needsVerification)
+                      ListTile(
+                        leading: const Icon(Icons.mark_email_unread_outlined),
+                        title: Text(S.confirmEmail),
+                        subtitle: Text(S.confirmEmailHint(email)),
+                        trailing: TextButton(
+                          onPressed: () => _sendEmail(
+                            context,
+                            Account.resendVerification,
+                            S.verificationSent,
+                          ),
+                          child: Text(S.resend),
+                        ),
+                      ),
+                    if (Account.usesPassword)
+                      ListTile(
+                        leading: const Icon(Icons.password),
+                        title: Text(S.changePassword),
+                        subtitle: Text(S.changePasswordHint),
+                        onTap: () => _sendEmail(
+                          context,
+                          () => Account.sendPasswordReset(email),
+                          S.resetSent(email),
+                        ),
+                      ),
                     ListTile(
-                      leading: const Icon(Icons.password),
-                      title: Text(S.changePassword),
-                      subtitle: Text(S.changePasswordHint),
-                      onTap: () => _sendEmail(context,
-                          () => Account.sendPasswordReset(email), S.resetSent(email)),
+                      leading: const Icon(Icons.logout),
+                      title: Text(S.signOut),
+                      onTap: () => _signOut(context),
                     ),
-                  ListTile(
-                    leading: const Icon(Icons.logout),
-                    title: Text(S.signOut),
-                    onTap: () => _signOut(context),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.delete_forever_outlined),
-                    iconColor: Theme.of(context).colorScheme.error,
-                    textColor: Theme.of(context).colorScheme.error,
-                    title: Text(S.deleteAccount),
-                    onTap: () => _deleteAccount(context),
-                  ),
-                ],
+                    ListTile(
+                      leading: const Icon(Icons.delete_forever_outlined),
+                      iconColor: Theme.of(context).colorScheme.error,
+                      textColor: Theme.of(context).colorScheme.error,
+                      title: Text(S.deleteAccount),
+                      onTap: () => _deleteAccount(context),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            Card(
+              margin: EdgeInsets.zero,
+              child: ListTile(
+                leading: const Icon(Icons.menu_book_outlined),
+                title: Text(S.homeGuideButton),
+                subtitle: Text(S.guideSubtitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const GuideScreen())),
               ),
             ),
-          ],
-          Card(
-            margin: EdgeInsets.zero,
-            child: ListTile(
-              leading: const Icon(Icons.menu_book_outlined),
-              title: Text(S.guide),
-              subtitle: Text(S.guideSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => const GuideScreen())),
-            ),
-          ),
-          const SizedBox(height: 8),
-          SectionTitle(S.language),
-          Card(
-            margin: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (final option in <AppLanguage?>[null, ...AppLanguage.values])
-                  ListTile(
-                    title: Text(option == null
-                        ? '${S.deviceLanguageLabel} (${S.languageName(deviceLanguage())})'
-                        : S.languageName(option)),
-                    trailing: option == selected ? const Icon(Icons.check) : null,
-                    selected: option == selected,
-                    onTap: () => store.setLanguage(option),
-                  ),
-              ],
-            ),
-          ),
-          SectionTitle(S.theme),
-          Card(
-            margin: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (final option in AppThemeKind.values)
-                  ListTile(
-                    title: Text(S.themeName(option)),
-                    trailing: option == store.theme ? const Icon(Icons.check) : null,
-                    selected: option == store.theme,
-                    onTap: () => store.setTheme(option),
-                  ),
-              ],
-            ),
-          ),
-          if (voiceSupported) ...[
-            SectionTitle(S.voiceCommands),
+            const SizedBox(height: 8),
+            SectionTitle(S.language),
             Card(
               margin: EdgeInsets.zero,
               child: Column(
                 children: [
-                  SwitchListTile(
-                    secondary: Icon(store.premium ? Icons.mic_none : Icons.lock_outline),
-                    title: Text(S.voiceRecognition),
-                    subtitle: Text(
-                        store.premium ? S.voiceRecognitionHint : S.voiceRecognitionLocked),
-                    value: store.voiceOn,
-                    onChanged: store.premium ? store.setVoiceEnabled : null,
-                  ),
-                  if (store.voiceOn)
-                    SwitchListTile(
-                      title: Text(S.voiceAllowOnline),
-                      subtitle: Text(S.voiceAllowOnlineHint),
-                      value: store.onlineVoice,
-                      onChanged: store.setOnlineVoice,
+                  for (final option in <AppLanguage?>[
+                    null,
+                    ...AppLanguage.values,
+                  ])
+                    ListTile(
+                      title: Text(
+                        option == null
+                            ? '${S.deviceLanguageLabel} (${S.languageName(deviceLanguage())})'
+                            : S.languageName(option),
+                      ),
+                      trailing: option == selected
+                          ? const Icon(Icons.check)
+                          : null,
+                      selected: option == selected,
+                      onTap: () => store.setLanguage(option),
                     ),
                 ],
               ),
             ),
-          ],
-          SectionTitle(S.premium),
-          _PremiumCard(store: store),
-          SectionTitle(S.categories),
-          Text(S.categoriesHint, style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: 8),
-          Card(
-            margin: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (final c in store.club.sortedCategories)
-                  ListTile(
-                    title: Text(c.name),
-                    subtitle: Text(S.yearsRange(c.ageLabel)),
-                    onTap: () => _editCategory(context, c),
-                    trailing: PopupMenuButton<bool>(
-                      onSelected: (edit) =>
-                          edit ? _editCategory(context, c) : _deleteCategory(context, c),
-                      itemBuilder: (_) => [
-                        PopupMenuItem(value: true, child: Text(S.edit)),
-                        PopupMenuItem(value: false, child: Text(S.delete)),
-                      ],
+            SectionTitle(S.theme),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (final option in AppThemeKind.values)
+                    ListTile(
+                      title: Text(S.themeName(option)),
+                      trailing: option == store.theme
+                          ? const Icon(Icons.check)
+                          : null,
+                      selected: option == store.theme,
+                      onTap: () => store.setTheme(option),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => _editCategory(context, null),
-            icon: const Icon(Icons.add),
-            label: Text(S.addCategory),
-          ),
-        ],
+            if (voiceSupported) ...[
+              SectionTitle(S.voiceCommands),
+              Card(
+                margin: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      secondary: Icon(
+                        store.premium ? Icons.mic_none : Icons.lock_outline,
+                      ),
+                      title: Text(S.voiceRecognition),
+                      subtitle: Text(
+                        store.premium
+                            ? S.voiceRecognitionHint
+                            : S.voiceRecognitionLocked,
+                      ),
+                      value: store.voiceOn,
+                      onChanged: store.premium ? store.setVoiceEnabled : null,
+                    ),
+                    if (store.voiceOn)
+                      SwitchListTile(
+                        title: Text(S.voiceAllowOnline),
+                        subtitle: Text(S.voiceAllowOnlineHint),
+                        value: store.onlineVoice,
+                        onChanged: store.setOnlineVoice,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            SectionTitle(S.premium),
+            _PremiumCard(store: store),
+            SectionTitle(S.categories),
+            Text(
+              S.categoriesHint,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (final c in store.club.sortedCategories)
+                    ListTile(
+                      title: Text(c.name),
+                      subtitle: Text(S.yearsRange(c.ageLabel)),
+                      onTap: () => _editCategory(context, c),
+                      trailing: PopupMenuButton<bool>(
+                        onSelected: (edit) => edit
+                            ? _editCategory(context, c)
+                            : _deleteCategory(context, c),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(value: true, child: Text(S.edit)),
+                          PopupMenuItem(value: false, child: Text(S.delete)),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => _editCategory(context, null),
+              icon: const Icon(Icons.add),
+              label: Text(S.addCategory),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -315,16 +373,16 @@ class _PremiumCard extends StatelessWidget {
       ),
     ];
     Widget benefit(IconData icon, String label) => Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, size: 20, color: scheme.primary),
-              const SizedBox(width: 12),
-              Expanded(child: Text(label)),
-            ],
-          ),
-        );
+      padding: const EdgeInsets.only(top: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: scheme.primary),
+          const SizedBox(width: 12),
+          Expanded(child: Text(label)),
+        ],
+      ),
+    );
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -335,10 +393,16 @@ class _PremiumCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(child: Text(S.premium, style: text.titleMedium)),
-                Icon(active ? Icons.check_circle : Icons.lock_outline,
-                    size: 20, color: active ? scheme.primary : scheme.onSurfaceVariant),
+                Icon(
+                  active ? Icons.check_circle : Icons.lock_outline,
+                  size: 20,
+                  color: active ? scheme.primary : scheme.onSurfaceVariant,
+                ),
                 const SizedBox(width: 4),
-                Text(active ? S.premiumActive : S.premiumInactive, style: text.labelLarge),
+                Text(
+                  active ? S.premiumActive : S.premiumInactive,
+                  style: text.labelLarge,
+                ),
               ],
             ),
             for (final item in benefits) benefit(item.icon, item.label),
@@ -419,8 +483,12 @@ class _CategoryDialog extends StatefulWidget {
 class _CategoryDialogState extends State<_CategoryDialog> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.category?.name);
-  late final _min = TextEditingController(text: widget.category?.minAge.toString());
-  late final _max = TextEditingController(text: widget.category?.maxAge?.toString());
+  late final _min = TextEditingController(
+    text: widget.category?.minAge.toString(),
+  );
+  late final _max = TextEditingController(
+    text: widget.category?.maxAge?.toString(),
+  );
 
   @override
   void dispose() {
@@ -457,14 +525,16 @@ class _CategoryDialogState extends State<_CategoryDialog> {
               autofocus: true,
               textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(labelText: S.categoryName),
-              validator: (v) => v == null || v.trim().isEmpty ? S.nameRequired : null,
+              validator: (v) =>
+                  v == null || v.trim().isEmpty ? S.nameRequired : null,
             ),
             TextFormField(
               controller: _min,
               keyboardType: TextInputType.number,
               inputFormatters: digits,
               decoration: InputDecoration(labelText: S.minAge),
-              validator: (v) => int.tryParse(v ?? '') == null ? S.ageInvalid : null,
+              validator: (v) =>
+                  int.tryParse(v ?? '') == null ? S.ageInvalid : null,
             ),
             TextFormField(
               controller: _max,
@@ -483,7 +553,10 @@ class _CategoryDialogState extends State<_CategoryDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(S.cancel)),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(S.cancel),
+        ),
         FilledButton(onPressed: _save, child: Text(S.save)),
       ],
     );

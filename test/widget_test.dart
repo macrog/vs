@@ -10,6 +10,7 @@ import 'package:volleyball_stats/main.dart';
 import 'package:volleyball_stats/models/enums.dart';
 import 'package:volleyball_stats/models/match.dart';
 import 'package:volleyball_stats/ui/screens/dashboard_screen.dart';
+import 'package:volleyball_stats/ui/screens/guide_screen.dart';
 import 'package:volleyball_stats/ui/screens/live_match_screen.dart';
 import 'package:volleyball_stats/ui/screens/match_history_screen.dart';
 import 'package:volleyball_stats/ui/screens/player_stats_screen.dart';
@@ -187,6 +188,22 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final store = await AppStore.load();
     store.setLanguage(AppLanguage.en);
+    final team = store.addTeam(name: 'Team One');
+    final players = [
+      for (var number = 1; number <= 6; number++)
+        store.addPlayer(name: 'Player $number', number: number),
+    ];
+    for (final player in players) {
+      store.setTeamPlayer(team, player, member: true);
+    }
+    final match = store.startMatch(
+      team: team,
+      opponent: 'Opponent',
+      settings: const MatchSettings(),
+      lineup: [for (final player in players) player.id],
+      firstServer: Side.us,
+    );
+    store.finishMatch(match);
 
     for (final theme in AppThemeKind.values) {
       await tester.pumpWidget(
@@ -197,6 +214,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.text(S.navHome), findsNothing);
       expect(find.text(S.currentForm.toUpperCase()), findsOneWidget);
       expect(
         tester.widget<Text>(find.text(S.pointsWL)).textAlign,
@@ -231,6 +249,108 @@ void main() {
     expect(find.textContaining(S.statsLegend.first.$2), findsOneWidget);
   });
 
+  testWidgets('home shows one empty state until a match is completed', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(360, 1400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.load();
+    store.setLanguage(AppLanguage.en);
+    final team = store.addTeam(name: 'Team One');
+    final players = [
+      for (var number = 1; number <= 6; number++)
+        store.addPlayer(name: 'Player $number', number: number),
+    ];
+    for (final player in players) {
+      store.setTeamPlayer(team, player, member: true);
+    }
+    final match = store.startMatch(
+      team: team,
+      opponent: 'Opponent',
+      settings: const MatchSettings(),
+      lineup: [for (final player in players) player.id],
+      firstServer: Side.us,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StoreScope(store: store, child: const DashboardScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('home-stats-empty-state')), findsOneWidget);
+    expect(find.text(S.homeStatsEmptyTitle), findsOneWidget);
+    expect(find.text(S.homeStatsEmptyBody), findsOneWidget);
+    final emptyStateIcon = find.byIcon(Icons.query_stats_rounded);
+    expect(tester.widget<Icon>(emptyStateIcon).size, greaterThan(52));
+    expect(
+      tester.getTopLeft(emptyStateIcon).dy,
+      greaterThan(tester.getBottomLeft(find.text(S.homeStatsEmptyBody)).dy),
+    );
+    expect(find.text(S.currentForm), findsNothing);
+    expect(find.text(S.errorComparison), findsNothing);
+    expect(find.textContaining(S.playedCount), findsNothing);
+    expect(find.text(S.team), findsNothing);
+    expect(find.text(S.filterMatch), findsNothing);
+
+    store.finishMatch(match);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('home-stats-empty-state')), findsNothing);
+    expect(find.text(S.currentForm.toUpperCase()), findsOneWidget);
+    expect(find.text(S.team), findsOneWidget);
+    expect(find.text(S.filterMatch), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'home offers the quick guide until a team has two eligible players',
+    (tester) async {
+      tester.view
+        ..physicalSize = const Size(360, 1400)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final store = await AppStore.load();
+      store.setLanguage(AppLanguage.en);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StoreScope(store: store, child: const DashboardScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(S.homeGuideButton), findsOneWidget);
+      expect(find.text(S.homeGuideHint), findsOneWidget);
+      await tester.tap(find.text(S.homeGuideButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(GuideScreen), findsOneWidget);
+      expect(find.text(S.guide), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      final team = store.addTeam(name: 'Team One');
+      final players = [
+        for (var number = 1; number <= 6; number++)
+          store.addPlayer(name: 'Player $number', number: number),
+      ];
+      for (final player in players.take(1)) {
+        store.setTeamPlayer(team, player, member: true);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text(S.homeGuideButton), findsOneWidget);
+
+      store.setTeamPlayer(team, players[1], member: true);
+      await tester.pumpAndSettle();
+      expect(find.text(S.homeGuideButton), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('home match filter shows the full fixture and opponent', (
     tester,
   ) async {
@@ -249,6 +369,14 @@ void main() {
     for (final player in players) {
       store.setTeamPlayer(team, player, member: true);
     }
+    final completedMatch = store.startMatch(
+      team: team,
+      opponent: 'First Match',
+      settings: const MatchSettings(),
+      lineup: [for (final player in players) player.id],
+      firstServer: Side.them,
+    );
+    store.finishMatch(completedMatch);
     final match = store.startMatch(
       team: team,
       opponent: 'Visiting United',
@@ -304,7 +432,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text(S.navTeams), findsOneWidget);
+      expect(find.text(S.navTeams), findsNothing);
+      expect(find.text(S.teamsSubtitle), findsOneWidget);
       expect(find.text('Team One'), findsOneWidget);
       expect(find.text(S.teamPlayersCount(0)), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -347,6 +476,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text(S.navMatches), findsNothing);
     final card = find.byKey(ValueKey('match-card-${match.id}'));
     for (final name in [
       'A very long home team name',
@@ -391,6 +521,7 @@ void main() {
         home: StoreScope(store: store, child: const PlayersScreen()),
       ),
     );
+    expect(find.text(S.navPlayers), findsNothing);
     await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), 'Jordan');

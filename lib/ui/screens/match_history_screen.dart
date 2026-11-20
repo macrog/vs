@@ -7,6 +7,7 @@ import '../../models/enums.dart';
 import '../../models/match.dart';
 import '../store_scope.dart';
 import '../theme.dart';
+import '../widgets/tab_page_summary.dart';
 import 'live_match_screen.dart';
 import 'match_summary_screen.dart';
 
@@ -237,51 +238,10 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                       ),
                     ],
                     const SizedBox(height: 12),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                S.navMatches,
-                                style: text.headlineMedium?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.5,
-                                ),
-                              ),
-                              Text(
-                                selectedCategory?.name ??
-                                    S.matchHistorySubtitle,
-                                style: text.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: StatColors.of(context).us.withAlpha(20),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color: StatColors.of(context).us.withAlpha(60),
-                            ),
-                          ),
-                          child: Text(
-                            countLabel,
-                            style: text.labelSmall?.copyWith(
-                              color: StatColors.of(context).us,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
+                    TabPageSummary(
+                      subtitle:
+                          selectedCategory?.name ?? S.matchHistorySubtitle,
+                      badge: countLabel,
                     ),
                     if (completedMatches.isNotEmpty) ...[
                       const SizedBox(height: 16),

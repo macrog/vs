@@ -262,8 +262,8 @@ class S {
       'En Inicio, pulsa Nuevo partido. Elige tu equipo, escribe el nombre del rival, configura las reglas y asigna los jugadores a las posiciones iniciales. Elige quién saca primero y pulsa Empezar partido. Las posiciones habituales pueden completar la rotación automáticamente.',
     ),
     3 => _t(
-      'When your team is receiving, tap Record reception, choose the player and rate the pass: 3 perfect, 2 good, 1 poor but playable, or 0 reception error (a point for the opponent). You can also tap the player on court.',
-      'Cuando tu equipo recibe el saque, pulsa Anotar recepción, elige al jugador y valora el pase: 3 perfecta, 2 buena, 1 mala pero jugable o 0 error de recepción (punto para el rival). También puedes tocar directamente al jugador en la pista.',
+      'When the opponent serves, tap the player who receives the ball on court (or tap Record reception and select the player). Choose 3 for a perfect pass to the setter, leaving every attack option available. This records the reception; the rally is still live.',
+      'Cuando el rival saca, toca en la pista al jugador que recibe el balón (o pulsa Anotar recepción y selecciónalo). Elige 3 para un pase perfecto al colocador, que mantiene todas las opciones de ataque. Así registras la recepción; la jugada sigue en curso.',
     ),
     4 => _t(
       'Tap the on-court player who attacked, then choose Attack — ball in play. This records an attack attempt without awarding a point because the rally continues.',
@@ -842,6 +842,17 @@ class S {
   // Statistics
   static String get teamStats =>
       _t('Team statistics', 'Estadísticas del equipo');
+  static String get homeStatsEmptyTitle =>
+      _t('No stats to show yet', 'Aún no hay estadísticas');
+  static String get homeStatsEmptyBody => _t(
+    'Your stats will appear here as soon as your first match is finished and saved.',
+    'Tus estadísticas aparecerán aquí cuando termines y guardes tu primer partido.',
+  );
+  static String get homeGuideHint => _t(
+    'You can always find this guide in Settings.',
+    'Siempre puedes encontrar esta guía en Ajustes.',
+  );
+  static String get homeGuideButton => _t('How to get started', 'Cómo empezar');
   static String get playerStats =>
       _t('Player statistics', 'Estadísticas de jugadores');
   static String get filterMatch => _t('Statistics for', 'Estadísticas de');
