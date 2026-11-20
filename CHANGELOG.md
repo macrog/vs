@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.3+4] - 2026-11-20
+
+### Added
+- home screen empty state and better how to start guide (#8)
+
 ## [1.0.2+3] - 2026-11-19
 
 ### Added
