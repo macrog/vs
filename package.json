@@ -3,7 +3,8 @@
     "build:test": "flutter build apk --release --dart-define-from-file=.env.json --dart-define=FAKE_BILLING=true",
     "phoneInstall": "adb install -r build\\app\\outputs\\flutter-apk\\app-release.apk",
     "build:play": "node scripts/build-play.js",
-    "test:changelog": "node --test scripts/changelog.test.js"
+    "test:changelog": "node --test scripts/changelog.test.js",
+    "chrome": "flutter run -d chrome --dart-define-from-file=.env.json"
   },
   "dependencies": {
     "impeccable": "^4.7.0"

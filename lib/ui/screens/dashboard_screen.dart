@@ -10,7 +10,8 @@ import '../../models/team.dart';
 import '../store_scope.dart';
 import '../theme.dart';
 import '../widgets/stats_widgets.dart';
-import '../widgets/tab_page_heading.dart';
+import '../widgets/tab_page_summary.dart';
+import 'guide_screen.dart';
 import 'live_match_screen.dart';
 import 'player_stats_screen.dart';
 import 'setup_screen.dart';
@@ -36,6 +37,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final club = store.club;
+    final hasCompletedMatch = store.matches.any((m) => m.isCompleted);
+    final hasReadyTeam = club.teams.any(
+      (t) => club.eligibleRoster(t).length >= MatchSettings.minPlayers,
+    );
     final team = club.teamById(_teamFilter);
     final teamMatches = store.matches
         .where((m) => team == null || m.teamId == team.id)
@@ -80,45 +85,47 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
             children: [
-              Column(
-                children: [
-                  _Filter<String?>(
-                    label: S.team,
-                    value: team?.id,
-                    items: [
-                      (null, S.allTeams),
-                      for (final t in club.teams) (t.id, t.name),
-                    ],
-                    onChanged: (v) => setState(() {
-                      _teamFilter = v;
-                      _matchFilter = null;
-                    }),
-                  ),
-                  const SizedBox(height: 8),
-                  _MatchFilter(
-                    label: S.filterMatch,
-                    value: selected?.id,
-                    items: [
-                      (id: null, title: S.allCompletedMatches, details: null),
-                      for (final m in teamMatches)
-                        (
-                          id: m.id,
-                          title: store.matchTitle(m),
-                          details:
-                              '${fmtDate(m.createdAt)}'
-                              '${m.isCompleted ? '' : ' · ${S.inProgress}'}',
-                        ),
-                    ],
-                    onChanged: (value) => setState(() => _matchFilter = value),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              TabPageHeading(
-                title: S.navHome,
-                subtitle: team?.name ?? S.allTeams,
-                badge: '${completedMatches.length} ${S.playedCount}',
-              ),
+              if (hasCompletedMatch) ...[
+                Column(
+                  children: [
+                    _Filter<String?>(
+                      label: S.team,
+                      value: team?.id,
+                      items: [
+                        (null, S.allTeams),
+                        for (final t in club.teams) (t.id, t.name),
+                      ],
+                      onChanged: (v) => setState(() {
+                        _teamFilter = v;
+                        _matchFilter = null;
+                      }),
+                    ),
+                    const SizedBox(height: 8),
+                    _MatchFilter(
+                      label: S.filterMatch,
+                      value: selected?.id,
+                      items: [
+                        (id: null, title: S.allCompletedMatches, details: null),
+                        for (final m in teamMatches)
+                          (
+                            id: m.id,
+                            title: store.matchTitle(m),
+                            details:
+                                '${fmtDate(m.createdAt)}'
+                                '${m.isCompleted ? '' : ' · ${S.inProgress}'}',
+                          ),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => _matchFilter = value),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
+              if (completedMatches.isNotEmpty)
+                TabPageSummary(
+                  badge: '${completedMatches.length} ${S.playedCount}',
+                ),
               const SizedBox(height: 16),
               Align(
                 alignment: Alignment.centerRight,
@@ -130,6 +137,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   label: Text(S.newMatch),
                 ),
               ),
+              if (!hasReadyTeam) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _push(const GuideScreen()),
+                    icon: const Icon(Icons.menu_book_outlined),
+                    label: Text(S.homeGuideButton),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    S.homeGuideHint,
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               for (final active in store.activeMatches) ...[
                 _ActiveMatchCard(
@@ -138,49 +167,100 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 const SizedBox(height: 12),
               ],
-              _CurrentFormCard(matches: completedMatches, report: report),
-              if (club.teams.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(S.needTeam),
+              if (completedMatches.isEmpty)
+                const _DashboardEmptyState()
+              else ...[
+                _CurrentFormCard(matches: completedMatches, report: report),
+                const SizedBox(height: 8),
+                AttackQualityBreakdownCard(report.team),
+                const SizedBox(height: 8),
+                ServiceBreakdownCard(report.team),
+                const SizedBox(height: 8),
+                ReceptionBreakdownCard(report.team.reception),
+                _DashboardSectionHeading(
+                  title: S.errorComparison,
+                  icon: Icons.compare_arrows_rounded,
+                  trailing: _ErrorDifferentialChip(team: report.team),
                 ),
-              const SizedBox(height: 8),
-              AttackQualityBreakdownCard(report.team),
-              const SizedBox(height: 8),
-              ServiceBreakdownCard(report.team),
-              const SizedBox(height: 8),
-              ReceptionBreakdownCard(report.team.reception),
-              _DashboardSectionHeading(
-                title: S.errorComparison,
-                icon: Icons.compare_arrows_rounded,
-                trailing: _ErrorDifferentialChip(team: report.team),
-              ),
-              FreePointsComparisonCard(report.team),
-              _DashboardSectionHeading(
-                title: S.playerStats,
-                icon: Icons.people_outline_rounded,
-                trailing: _DashboardCountBadge(
-                  label: S.teamPlayersCount(players.length),
-                ),
-              ),
-              PlayerStatsTable(
-                players: players,
-                report: report,
-                onTap: (p) => _push(
-                  PlayerStatsScreen(
-                    playerId: p.id,
-                    playerIds: [for (final player in players) player.id],
-                    statsMatchIds: selected == null ? null : [selected.id],
-                    comparisonMatchIds: [
-                      for (final match in scope)
-                        if (match.isCompleted) match.id,
-                    ],
+                FreePointsComparisonCard(report.team),
+                _DashboardSectionHeading(
+                  title: S.playerStats,
+                  icon: Icons.people_outline_rounded,
+                  trailing: _DashboardCountBadge(
+                    label: S.teamPlayersCount(players.length),
                   ),
                 ),
-              ),
-              _BestPlayersSection(players: players, report: report),
+                PlayerStatsTable(
+                  players: players,
+                  report: report,
+                  onTap: (p) => _push(
+                    PlayerStatsScreen(
+                      playerId: p.id,
+                      playerIds: [for (final player in players) player.id],
+                      statsMatchIds: selected == null ? null : [selected.id],
+                      comparisonMatchIds: [
+                        for (final match in scope)
+                          if (match.isCompleted) match.id,
+                      ],
+                    ),
+                  ),
+                ),
+                _BestPlayersSection(players: players, report: report),
+              ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashboardEmptyState extends StatelessWidget {
+  const _DashboardEmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Card(
+      key: const Key('home-stats-empty-state'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          children: [
+            Text(
+              S.homeStatsEmptyTitle,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              S.homeStatsEmptyBody,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 24),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(36),
+              ),
+              child: SizedBox(
+                width: 128,
+                height: 128,
+                child: Icon(
+                  Icons.query_stats_rounded,
+                  size: 76,
+                  color: scheme.onPrimaryContainer,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
