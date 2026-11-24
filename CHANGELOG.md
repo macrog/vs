@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.4+5] - 2026-11-24
+
+### Added
+- club owner, invite members (#9)
+
 ## [1.0.3+4] - 2026-11-20
 
 ### Added
