@@ -1417,8 +1417,8 @@ class S {
   static String premiumBuyClub(String price) =>
       _t('Get club Premium · $price', 'Obtener Premium para el club · $price');
   static String get premiumClubOwnerInfo => _t(
-    'One lifetime Premium purchase by the owner unlocks Premium for all clubs they own and their members.',
-    'Una compra única de por vida del propietario activa Premium para todos sus clubes y sus miembros.',
+    'After an owner buys Premium, set this club’s premium field to true in Firebase. That activates Premium for all members.',
+    'Después de que el propietario compre Premium, establece el campo premium de este club a true en Firebase. Así se activa Premium para todos los miembros.',
   );
   static String get premiumClubMemberInfo => _t(
     'Club Premium is managed by the owner. Members do not need to purchase it.',
@@ -1447,10 +1447,6 @@ class S {
   static String get premiumPurchaseFailed => _t(
     'The purchase failed. Please try again.',
     'La compra ha fallado. Inténtalo de nuevo.',
-  );
-  static String get premiumClubActivationFailed => _t(
-    'Google Play confirmed the purchase, but club Premium could not be activated. Check your connection and reopen the club.',
-    'Google Play confirmó la compra, pero no se pudo activar Premium para el club. Comprueba la conexión y vuelve a abrir el club.',
   );
   static String get premiumPurchasePending => _t(
     'Purchase pending. Premium will activate when Google Play confirms it.',

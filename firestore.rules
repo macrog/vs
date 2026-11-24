@@ -144,14 +144,11 @@ service cloud.firestore {
         && !existsAfter(memberPath(clubId, uid));
     }
 
-    // Paid features granted by hand or by a server; users can only read their own.
+    // Paid features granted by hand; users can only read their own.
     match /entitlements/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow write: if false;
     }
 
-    match /premiumPurchaseClaims/{claimId} {
-      allow read, write: if false;
-    }
   }
 }

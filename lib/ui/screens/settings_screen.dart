@@ -482,8 +482,6 @@ class _PremiumCard extends StatelessWidget {
                     S.premiumPurchaseNotStarted,
                   PremiumPurchaseIssue.purchaseFailed =>
                     S.premiumPurchaseFailed,
-                  PremiumPurchaseIssue.clubActivationFailed =>
-                    S.premiumClubActivationFailed,
                 }, style: text.bodySmall?.copyWith(color: scheme.error)),
               ),
             if (active && fakeBilling) ...[

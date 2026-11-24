@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
@@ -22,7 +21,6 @@ enum PremiumPurchaseIssue {
   productUnavailable,
   purchaseNotStarted,
   purchaseFailed,
-  clubActivationFailed,
 }
 
 /// Test builds (`--dart-define=FAKE_BILLING=true`) have every paid feature on.
@@ -54,11 +52,13 @@ class Entitlements extends ChangeNotifier {
   bool _purchasePending = false;
   bool _closed = false;
 
-  bool has(PaidFeature feature) =>
-      fakeBilling ||
-      _granted.contains(feature) ||
-      _owned.contains(feature) ||
-      feature == PaidFeature.premium && _clubPremium;
+  bool has(PaidFeature feature) {
+    if (fakeBilling) return true;
+    if (_clubId != null) {
+      return feature == PaidFeature.premium && _clubPremium;
+    }
+    return _granted.contains(feature) || _owned.contains(feature);
+  }
 
   bool get purchaseSupported =>
       _uid != null &&
@@ -90,11 +90,6 @@ class Entitlements extends ChangeNotifier {
                 ..addAll(
                   PaidFeature.values.where((f) => doc.data()?[f.name] == true),
                 );
-              if (_isClubOwner &&
-                  !_clubPremium &&
-                  _granted.contains(PaidFeature.premium)) {
-                unawaited(_activateClubFromEntitlement());
-              }
               _notify();
             },
             onError: (Object e) =>
@@ -154,16 +149,12 @@ class Entitlements extends ChangeNotifier {
     final isOwner = role == 'owner';
     if (_isClubOwner == isOwner) return;
     _isClubOwner = isOwner;
-    if (isOwner && !_clubPremium && _granted.contains(PaidFeature.premium)) {
-      unawaited(_activateClubFromEntitlement());
-    }
+    _notify();
   }
 
   Future<void> _loadPremiumProduct(InAppPurchase store) async {
     _loadingProduct = true;
-    if (_purchaseIssue != PremiumPurchaseIssue.clubActivationFailed) {
-      _purchaseIssue = null;
-    }
+    _purchaseIssue = null;
     _notify();
     try {
       try {
@@ -234,15 +225,7 @@ class Entitlements extends ChangeNotifier {
       if (feature != null &&
           (p.status == PurchaseStatus.purchased ||
               p.status == PurchaseStatus.restored)) {
-        if (feature == PaidFeature.premium && _clubId != null && _isClubOwner) {
-          if (_clubPremium) {
-            _owned.add(feature);
-          } else {
-            unawaited(_activateClubFromPurchase(p));
-          }
-        } else {
-          _owned.add(feature);
-        }
+        if (_clubId == null) _owned.add(feature);
         _purchasePending = false;
         _purchaseIssue = null;
       } else if (p.status == PurchaseStatus.pending) {
@@ -260,52 +243,6 @@ class Entitlements extends ChangeNotifier {
       }
     }
     _notify();
-  }
-
-  Future<void> _activateClubFromPurchase(PurchaseDetails purchase) async {
-    final clubId = _clubId;
-    if (clubId == null || !_isClubOwner) return;
-    try {
-      final token = purchase.verificationData.serverVerificationData;
-      if (token.isEmpty) {
-        throw StateError('Google Play did not provide a purchase token.');
-      }
-      await FirebaseFunctions.instanceFor(region: 'us-central1')
-          .httpsCallable('activateClubPremium')
-          .call<void>({'clubId': clubId, 'purchaseToken': token});
-      _clubPremium = true;
-      _owned.add(PaidFeature.premium);
-      _purchaseIssue = null;
-    } on FirebaseFunctionsException catch (e) {
-      debugPrint('Could not activate club Premium: ${e.code} ${e.message}');
-      _purchaseIssue = PremiumPurchaseIssue.clubActivationFailed;
-    } catch (e) {
-      debugPrint('Could not activate club Premium: $e');
-      _purchaseIssue = PremiumPurchaseIssue.clubActivationFailed;
-    }
-    _notify();
-  }
-
-  Future<void> _activateClubFromEntitlement() async {
-    final clubId = _clubId;
-    if (clubId == null || !_isClubOwner) return;
-    try {
-      await FirebaseFunctions.instanceFor(region: 'us-central1')
-          .httpsCallable('activateClubPremiumFromEntitlement')
-          .call<void>({'clubId': clubId});
-      _clubPremium = true;
-      _notify();
-    } on FirebaseFunctionsException catch (e) {
-      debugPrint(
-        'Could not share owner Premium with club: ${e.code} ${e.message}',
-      );
-      _purchaseIssue = PremiumPurchaseIssue.clubActivationFailed;
-      _notify();
-    } catch (e) {
-      debugPrint('Could not share owner Premium with club: $e');
-      _purchaseIssue = PremiumPurchaseIssue.clubActivationFailed;
-      _notify();
-    }
   }
 
   Future<void> _completePurchase(PurchaseDetails purchase) async {

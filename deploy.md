@@ -173,19 +173,19 @@ An account has Premium when **any** of these is true:
 
 | Source               | Used for                | How                                                                                                                      |
 | -------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Google Play purchase | Production              | Owner's one-time `premium` purchase is verified by a Firebase Function and enables all clubs owned by that account |
-| Firestore grant      | Testers, gifts, support | Firebase console > Firestore > collection `entitlements` > document id = user's UID > field `premium` (boolean) = `true`; owned clubs inherit it |
+| Google Play purchase | Production              | A club owner buys the one-time `premium` product on Google Play. Firebase does not automatically activate clubs. |
+| Firestore club grant  | Clubs, testers, gifts   | Firebase console > `clubs/{clubId}` > boolean field `premium: true` |
+| Firestore user grant  | Personal account grants | Firebase console > `entitlements/{uid}` > boolean field `premium: true` |
 | Test build           | Testing Premium         | Build with `--dart-define=FAKE_BILLING=true`: Premium is always on                                                       |
 
-Club members get Premium from the owner's club entitlement and do not need to
-buy it. Since `premium` is a non-consumable one-time Play product, one purchase
-covers every club that Firebase account owns. The server verifies purchase
-tokens with the Google Play Developer API and stores only a hash to prevent a
-purchase from being claimed by another account. Clients cannot write club
-Premium or purchase-claim records.
+Club members get Premium from `clubs/{clubId}.premium`. Set that field to
+`true` manually after the club purchase has been confirmed. Set it to `false`
+or delete it when access must end. This plan does not verify Google Play
+purchases server-side or use Cloud Functions, so every club grant is an
+administrator action in the Firebase console.
 
 ```powershell
-firebase.cmd deploy --only functions,firestore:rules --project volleyballstatistics-526bc
+firebase.cmd deploy --only firestore:rules --project volleyballstatistics-526bc
 ```
 
 The user's UID is in Firebase console > Authentication > Users.
@@ -209,31 +209,10 @@ shows the free version unless Premium is bought or granted.
    (`flutter build appbundle --release --dart-define-from-file=.env.json`) to the **Internal testing** track.
 3. Play Console > Monetize > In-app products: create `premium`, set a price, activate it.
 4. Play Console > Settings > License testing: add your Google account, so test purchases aren't charged.
-5. After configuring server-side verification below, the owner buys Premium
-   from **Settings > Premium**. A confirmed purchase enables it for the owner's
-   clubs and their members.
-
-### Configure server-side purchase verification
-
-The Firebase Functions backend needs a Blaze billing plan and permission to
-verify purchases. Functions call Google to verify the Play purchase; no
-service-account key is placed in the Flutter app.
-
-1. In Google Cloud Console for `volleyballstatistics-526bc`, enable the **Google
-   Play Android Developer API**.
-2. Ensure the Firebase project is on the Blaze plan so Cloud Functions can be
-   deployed.
-3. Deploy the Functions as described in **Shared clubs and workspace
-   invitations > Firebase setup** below.
-4. In Google Cloud Console, open the deployed `activateClubPremium` function
-   and find its runtime service account.
-5. In Play Console, add that service account under **Users and permissions**
-   for this app. Grant only the app/read and order/purchase permissions needed
-   to verify one-time product purchases; it does not need Play Console admin
-   access.
-6. Make a Play internal-testing purchase with a license-tester Google account.
-   The signed-in Firebase account must own the club. The app verifies the
-   purchase and applies Premium to every club that Firebase account owns.
+5. The owner buys Premium from **Settings > Premium**. Immediately afterward,
+   open Firebase Console > Firestore and set
+   `clubs/{clubId}.premium` to `true`.
+6. Confirm the owner and an invited member both show Premium active in the club.
 
 ## 7. Shared clubs and workspace invitations
 
@@ -258,25 +237,20 @@ existing categories when working with player and team records.
 The current Firebase project and Authentication providers are reused. No new
 email provider or manually created Firestore collection is required.
 Invitation codes are one-time codes shared through the device's share sheet;
-Firebase does not email them automatically. Club Premium uses the Firebase
-Functions code in `functions/`.
+Firebase does not email them automatically. Club Premium uses the
+`clubs/{clubId}.premium` Firestore field; no Cloud Functions are used.
 
 1. Back up the Firestore database before the first production rollout.
-2. Enable the Google Play Android Developer API and configure the Functions
-   runtime service account as described above. Cloud Functions deployment
-   requires the Firebase project to use the Blaze plan.
-3. From the project root, install the Functions dependencies and deploy both
-   the rules and Functions:
+2. From the project root, deploy the Firestore rules:
 
    ```powershell
-   npm --prefix functions ci
-   firebase.cmd deploy --only functions,firestore:rules --project volleyballstatistics-526bc
+   firebase.cmd deploy --only firestore:rules --project volleyballstatistics-526bc
    ```
 
    The rules preserve access to existing `users/{uid}` personal data, add
-   member-scoped access to `clubs/{clubId}`, and prevent clients from writing
-   Premium claims. Deploy before installing a build that supports clubs.
-4. Keep the existing Firebase Authentication providers enabled. Each invitee
+   member-scoped access to `clubs/{clubId}`. Club Premium is managed manually
+   in Firebase Console. Deploy before installing a build that supports clubs.
+3. Keep the existing Firebase Authentication providers enabled. Each invitee
    must create/sign in to their own account in this same Firebase project.
 
 ### Moving existing data
@@ -298,10 +272,11 @@ records are kept.
 4. As owner, revoke a pending code, remove a member, and test ownership transfer.
 5. Test sign-out/sign-in and offline changes syncing after reconnecting.
 
-An owner's verified one-time Premium purchase covers all clubs they own, and
-members receive Premium while they belong to those clubs. Personal-workspace
-data remains separate. If an owner deletes their account, they must first
-transfer ownership; members can leave without deleting the club's records.
+Set `clubs/{clubId}.premium` to `true` for each purchased club. Members receive
+Premium from that club field. Set it to `false` or remove it to revoke club
+Premium. Personal-workspace data remains separate. If an owner deletes their
+account, they must first transfer ownership; members can leave without deleting
+the club's records.
 
 ## 8. Troubleshooting
 
