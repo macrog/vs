@@ -300,6 +300,9 @@ class _WorkspacesSectionState extends State<WorkspacesSection> {
   Widget build(BuildContext context) {
     final active = _active;
     final hasOwnedWorkspace = _workspaces.any((workspace) => workspace.isOwner);
+    final hasMemberWorkspace = _workspaces.any(
+      (workspace) => !workspace.isOwner,
+    );
     final canCreateWorkspace =
         _loaded &&
         (_workspaces.isEmpty ||
@@ -356,13 +359,14 @@ class _WorkspacesSectionState extends State<WorkspacesSection> {
                   enabled: !_busy,
                   onTap: _busy ? null : _createWorkspace,
                 ),
-              ListTile(
-                leading: const Icon(Icons.vpn_key_outlined),
-                title: Text(S.joinWorkspace),
-                subtitle: Text(S.workspaceInvitationHint),
-                enabled: !_busy,
-                onTap: _busy ? null : _joinWorkspace,
-              ),
+              if (_loaded && !hasMemberWorkspace)
+                ListTile(
+                  leading: const Icon(Icons.vpn_key_outlined),
+                  title: Text(S.joinWorkspace),
+                  subtitle: Text(S.workspaceInvitationHint),
+                  enabled: !_busy,
+                  onTap: _busy ? null : _joinWorkspace,
+                ),
             ],
           ),
         ),

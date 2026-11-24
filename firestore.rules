@@ -13,6 +13,72 @@ service cloud.firestore {
       return /databases/$(db)/documents/users/$(uid)/workspaces/$(clubId);
     }
 
+    function userPath(uid) {
+      return /databases/$(db)/documents/users/$(uid);
+    }
+
+    function isMemberRole(clubId, uid) {
+      return exists(memberPath(clubId, uid))
+        && get(memberPath(clubId, uid)).data.role == 'member';
+    }
+
+    function canJoinMemberClub(uid, clubId) {
+      let path = userPath(uid);
+      return (
+          !exists(path)
+          || !('memberClubId' in get(path).data)
+          || get(path).data.memberClubId == null
+          || get(path).data.memberClubId is string
+            && !isMemberRole(get(path).data.memberClubId, uid)
+        )
+        && getAfter(path).data.memberClubId == clubId;
+    }
+
+    function memberClubMarkerAllowsCreate(uid) {
+      return !('memberClubId' in request.resource.data)
+        || request.resource.data.memberClubId is string
+          && getAfter(memberPath(request.resource.data.memberClubId, uid)).data.role
+            == 'member';
+    }
+
+    function memberClubMarkerAllowsUpdate(uid) {
+      let changed = request.resource.data.diff(resource.data)
+        .affectedKeys().hasAny(['memberClubId']);
+      return !changed
+        || 'memberClubId' in request.resource.data
+          && request.resource.data.memberClubId is string
+          && getAfter(memberPath(request.resource.data.memberClubId, uid)).data.role
+            == 'member'
+          && (
+            !('memberClubId' in resource.data)
+            || resource.data.memberClubId == null
+            || resource.data.memberClubId is string
+              && !isMemberRole(resource.data.memberClubId, uid)
+          )
+        || (
+          !('memberClubId' in request.resource.data)
+          || request.resource.data.memberClubId == null
+        )
+          && resource.data.memberClubId is string
+          && (
+            !existsAfter(memberPath(resource.data.memberClubId, uid))
+            || getAfter(memberPath(resource.data.memberClubId, uid)).data.role
+              != 'member'
+          );
+    }
+
+    function canClearMarkerForOwnershipTransfer(uid) {
+      return resource.data.memberClubId is string
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['memberClubId'])
+        && !('memberClubId' in request.resource.data)
+        && isOwner(resource.data.memberClubId)
+        && getAfter(memberPath(resource.data.memberClubId, uid)).data.role == 'owner'
+        && getAfter(
+          /databases/$(db)/documents/clubs/$(resource.data.memberClubId)
+        ).data.ownerUid == uid;
+    }
+
     function isMember(clubId) {
       return signedIn() && exists(memberPath(clubId, request.auth.uid));
     }
@@ -36,7 +102,23 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && memberClubMarkerAllowsCreate(uid);
+      allow update: if signedIn() && (
+        request.auth.uid == uid && memberClubMarkerAllowsUpdate(uid)
+        || request.auth.uid != uid
+          && canClearMarkerForOwnershipTransfer(uid)
+      );
+      allow delete: if signedIn()
+        && request.auth.uid == uid
+        && (
+          !('memberClubId' in resource.data)
+          || resource.data.memberClubId == null
+          || resource.data.memberClubId is string
+            && !isMemberRole(resource.data.memberClubId, uid)
+        );
     }
 
     match /users/{uid}/players/{playerId} {
@@ -76,6 +158,7 @@ service cloud.firestore {
             && getAfter(/databases/$(db)/documents/clubs/$(clubId)).data.ownerUid
               == request.auth.uid
           || request.resource.data.role == 'member'
+            && canJoinMemberClub(request.auth.uid, clubId)
             && request.resource.data.invitationId is string
             && exists(/databases/$(db)/documents/clubs/$(clubId)/invitations/$(request.resource.data.invitationId))
             && get(/databases/$(db)/documents/clubs/$(clubId)/invitations/$(request.resource.data.invitationId)).data.status == 'pending'

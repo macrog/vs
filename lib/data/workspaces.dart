@@ -219,6 +219,7 @@ class Workspaces {
     batch.set(_userWorkspace(clubId), {'name': clubName, 'role': 'member'});
     batch.set(_db.collection('users').doc(uid), {
       'activeWorkspaceId': clubId,
+      'memberClubId': clubId,
     }, SetOptions(merge: true));
     batch.update(invitation, {'status': 'accepted', 'acceptedBy': uid});
     await batch.commit();
@@ -252,6 +253,12 @@ class Workspaces {
     batch.update(oldMember, {'role': 'member'});
     batch.update(newMember, {'role': 'owner'});
     batch.update(_userWorkspace(clubId), {'role': 'member'});
+    batch.set(_db.collection('users').doc(uid), {
+      'memberClubId': clubId,
+    }, SetOptions(merge: true));
+    batch.set(_db.collection('users').doc(newOwnerUid), {
+      'memberClubId': FieldValue.delete(),
+    }, SetOptions(merge: true));
     batch.update(
       _db
           .collection('users')
