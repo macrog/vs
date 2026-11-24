@@ -14,6 +14,7 @@ import 'guide_screen.dart';
 import '../store_scope.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/stats_widgets.dart';
+import '../widgets/workspaces_section.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -150,7 +151,9 @@ class SettingsScreen extends StatelessWidget {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            Account.isWrongPassword(e)
+            e is OwnedWorkspaceException
+                ? S.workspaceOwnerDeleteBlocked
+                : Account.isWrongPassword(e)
                 ? S.wrongPassword
                 : S.deleteAccountFailed,
           ),
@@ -224,6 +227,12 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
             ],
+            if (store.accountUid != null)
+              WorkspacesSection(
+                key: ValueKey('${store.workspaceId}:${store.workspaceRole}'),
+                store: store,
+                onWorkspaceChanged: StoreScope.workspaceChange(context),
+              ),
             Card(
               margin: EdgeInsets.zero,
               child: ListTile(
@@ -310,40 +319,42 @@ class SettingsScreen extends StatelessWidget {
             ],
             SectionTitle(S.premium),
             _PremiumCard(store: store),
-            SectionTitle(S.categories),
-            Text(
-              S.categoriesHint,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 8),
-            Card(
-              margin: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  for (final c in store.club.sortedCategories)
-                    ListTile(
-                      title: Text(c.name),
-                      subtitle: Text(S.yearsRange(c.ageLabel)),
-                      onTap: () => _editCategory(context, c),
-                      trailing: PopupMenuButton<bool>(
-                        onSelected: (edit) => edit
-                            ? _editCategory(context, c)
-                            : _deleteCategory(context, c),
-                        itemBuilder: (_) => [
-                          PopupMenuItem(value: true, child: Text(S.edit)),
-                          PopupMenuItem(value: false, child: Text(S.delete)),
-                        ],
-                      ),
-                    ),
-                ],
+            if (store.canManageCategories) ...[
+              SectionTitle(S.categories),
+              Text(
+                S.categoriesHint,
+                style: Theme.of(context).textTheme.bodySmall,
               ),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: () => _editCategory(context, null),
-              icon: const Icon(Icons.add),
-              label: Text(S.addCategory),
-            ),
+              const SizedBox(height: 8),
+              Card(
+                margin: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    for (final c in store.club.sortedCategories)
+                      ListTile(
+                        title: Text(c.name),
+                        subtitle: Text(S.yearsRange(c.ageLabel)),
+                        onTap: () => _editCategory(context, c),
+                        trailing: PopupMenuButton<bool>(
+                          onSelected: (edit) => edit
+                              ? _editCategory(context, c)
+                              : _deleteCategory(context, c),
+                          itemBuilder: (_) => [
+                            PopupMenuItem(value: true, child: Text(S.edit)),
+                            PopupMenuItem(value: false, child: Text(S.delete)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => _editCategory(context, null),
+                icon: const Icon(Icons.add),
+                label: Text(S.addCategory),
+              ),
+            ],
           ],
         ),
       ),
@@ -406,7 +417,18 @@ class _PremiumCard extends StatelessWidget {
               ],
             ),
             for (final item in benefits) benefit(item.icon, item.label),
-            if (!active && store.premiumPurchaseSupported) ...[
+            if (store.isClubWorkspace) ...[
+              const SizedBox(height: 12),
+              Text(
+                store.clubPremium
+                    ? S.premiumClubActive
+                    : store.isWorkspaceOwner
+                    ? S.premiumClubOwnerInfo
+                    : S.premiumClubMemberInfo,
+                style: text.bodySmall,
+              ),
+            ],
+            if (!active && store.canOfferPremiumPurchase) ...[
               const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
@@ -423,7 +445,9 @@ class _PremiumCard extends StatelessWidget {
                       : const Icon(Icons.shopping_bag_outlined),
                   label: Text(
                     price != null
-                        ? S.premiumBuy(price)
+                        ? store.isClubWorkspace
+                              ? S.premiumBuyClub(price)
+                              : S.premiumBuy(price)
                         : store.loadingPremiumProduct
                         ? S.premiumLoadingPrice
                         : S.premiumPriceUnavailable,
@@ -434,20 +458,6 @@ class _PremiumCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(S.premiumPurchasePending, style: text.bodySmall),
-                ),
-              if (store.premiumPurchaseIssue case final issue?)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(switch (issue) {
-                    PremiumPurchaseIssue.storeUnavailable =>
-                      S.premiumStoreUnavailable,
-                    PremiumPurchaseIssue.productUnavailable =>
-                      S.premiumProductUnavailable,
-                    PremiumPurchaseIssue.purchaseNotStarted =>
-                      S.premiumPurchaseNotStarted,
-                    PremiumPurchaseIssue.purchaseFailed =>
-                      S.premiumPurchaseFailed,
-                  }, style: text.bodySmall?.copyWith(color: scheme.error)),
                 ),
               if (price == null && store.premiumPurchaseIssue != null)
                 Align(
@@ -460,6 +470,22 @@ class _PremiumCard extends StatelessWidget {
                   ),
                 ),
             ],
+            if (store.premiumPurchaseIssue case final issue?)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(switch (issue) {
+                  PremiumPurchaseIssue.storeUnavailable =>
+                    S.premiumStoreUnavailable,
+                  PremiumPurchaseIssue.productUnavailable =>
+                    S.premiumProductUnavailable,
+                  PremiumPurchaseIssue.purchaseNotStarted =>
+                    S.premiumPurchaseNotStarted,
+                  PremiumPurchaseIssue.purchaseFailed =>
+                    S.premiumPurchaseFailed,
+                  PremiumPurchaseIssue.clubActivationFailed =>
+                    S.premiumClubActivationFailed,
+                }, style: text.bodySmall?.copyWith(color: scheme.error)),
+              ),
             if (active && fakeBilling) ...[
               const SizedBox(height: 12),
               Text(S.premiumTestBuild, style: text.bodySmall),

@@ -1,13 +1,157 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
-    match /users/{uid}/{document=**} {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function memberPath(clubId, uid) {
+      return /databases/$(db)/documents/clubs/$(clubId)/members/$(uid);
+    }
+
+    function userWorkspacePath(uid, clubId) {
+      return /databases/$(db)/documents/users/$(uid)/workspaces/$(clubId);
+    }
+
+    function isMember(clubId) {
+      return signedIn() && exists(memberPath(clubId, request.auth.uid));
+    }
+
+    function isOwner(clubId) {
+      return isMember(clubId)
+        && get(memberPath(clubId, request.auth.uid)).data.role == 'owner';
+    }
+
+    function activeWorkspaceAllowsClubCreation() {
+      let userPath = /databases/$(db)/documents/users/$(request.auth.uid);
+      return !exists(userPath)
+        || !('activeWorkspaceId' in get(userPath).data)
+        || get(userPath).data.activeWorkspaceId == null
+        || get(
+          memberPath(
+            get(userPath).data.activeWorkspaceId,
+            request.auth.uid
+          )
+        ).data.role == 'owner';
+    }
+
+    match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
+
+    match /users/{uid}/players/{playerId} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /users/{uid}/teams/{teamId} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /users/{uid}/matches/{matchId} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /clubs/{clubId} {
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && activeWorkspaceAllowsClubCreation();
+      allow read: if isMember(clubId);
+      allow update: if isOwner(clubId) && (
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categories'])
+        || (
+          request.resource.data.ownerUid == resource.data.ownerUid
+          || request.resource.data.ownerUid is string
+            && get(memberPath(clubId, request.resource.data.ownerUid)).data.role == 'member'
+            && getAfter(memberPath(clubId, request.resource.data.ownerUid)).data.role == 'owner'
+            && getAfter(memberPath(clubId, request.auth.uid)).data.role == 'member'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerUid'])
+        )
+      );
+      allow delete: if false;
+
+      match /members/{memberUid} {
+        allow read: if isMember(clubId);
+        allow create: if signedIn() && memberUid == request.auth.uid && (
+          request.resource.data.role == 'owner'
+            && getAfter(/databases/$(db)/documents/clubs/$(clubId)).data.ownerUid
+              == request.auth.uid
+          || request.resource.data.role == 'member'
+            && request.resource.data.invitationId is string
+            && exists(/databases/$(db)/documents/clubs/$(clubId)/invitations/$(request.resource.data.invitationId))
+            && get(/databases/$(db)/documents/clubs/$(clubId)/invitations/$(request.resource.data.invitationId)).data.status == 'pending'
+            && getAfter(/databases/$(db)/documents/clubs/$(clubId)/invitations/$(request.resource.data.invitationId)).data.status == 'accepted'
+            && getAfter(/databases/$(db)/documents/clubs/$(clubId)/invitations/$(request.resource.data.invitationId)).data.acceptedBy == request.auth.uid
+        );
+        allow update: if isOwner(clubId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+          && (
+            memberUid == request.auth.uid
+              && request.resource.data.role == 'member'
+              && getAfter(/databases/$(db)/documents/clubs/$(clubId)).data.ownerUid != request.auth.uid
+            || request.resource.data.role == 'owner'
+              && getAfter(/databases/$(db)/documents/clubs/$(clubId)).data.ownerUid == memberUid
+          );
+        allow delete: if memberUid != get(/databases/$(db)/documents/clubs/$(clubId)).data.ownerUid
+          && (isOwner(clubId) || signedIn() && memberUid == request.auth.uid)
+          && !existsAfter(userWorkspacePath(memberUid, clubId));
+      }
+
+      match /invitations/{invitationId} {
+        allow create: if isOwner(clubId)
+          && request.resource.data.keys().hasOnly(['clubId', 'clubName', 'createdBy', 'status', 'createdAt'])
+          && request.resource.data.clubId == clubId
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.status == 'pending';
+        allow get: if isOwner(clubId)
+          || signedIn() && resource.data.status == 'pending';
+        allow list: if isOwner(clubId);
+        allow update: if signedIn()
+          && resource.data.status == 'pending'
+          && request.resource.data.status == 'accepted'
+          && request.resource.data.acceptedBy == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'acceptedBy'])
+          && getAfter(memberPath(clubId, request.auth.uid)).data.invitationId == invitationId;
+        allow delete: if isOwner(clubId) && resource.data.status == 'pending';
+      }
+
+      match /players/{playerId} {
+        allow read, write: if isMember(clubId);
+      }
+
+      match /teams/{teamId} {
+        allow read, write: if isMember(clubId);
+      }
+
+      match /matches/{matchId} {
+        allow read, write: if isMember(clubId);
+      }
+    }
+
+    match /users/{uid}/workspaces/{clubId} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && getAfter(memberPath(clubId, uid)).data.role == request.resource.data.role;
+      allow update: if isOwner(clubId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+        && getAfter(memberPath(clubId, uid)).data.role == request.resource.data.role;
+      allow delete: if signedIn() && (
+        request.auth.uid == uid
+        || isOwner(clubId)
+      )
+        && get(/databases/$(db)/documents/clubs/$(clubId)).data.ownerUid != uid
+        && !existsAfter(memberPath(clubId, uid));
+    }
+
     // Paid features granted by hand or by a server; users can only read their own.
     match /entitlements/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow write: if false;
+    }
+
+    match /premiumPurchaseClaims/{claimId} {
+      allow read, write: if false;
     }
   }
 }

@@ -122,7 +122,7 @@ class VolleyMatch {
   String teamId;
   String opponent;
   bool isHome;
-  final MatchSettings settings;
+  MatchSettings settings;
   MatchStatus status;
   final DateTime createdAt;
   DateTime? completedAt;

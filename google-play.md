@@ -11,7 +11,8 @@ and the linked Google documentation.
 - The app is a **free download** with an optional, fixed-price, one-time Premium
   upgrade. The Play product ID in the app is `premium`.
 - Selected accounts can also receive Premium through a manual Firestore grant.
-  A Play purchase does not need to be copied into Firestore.
+  Purchases are verified by a Firebase Function; owners' Premium applies to
+  their clubs and members.
 - The Android application ID is `com.volleystats.volleyball_stats`. Choose
   carefully: Google Play does not let you change the application ID after the
   app is created.
@@ -282,9 +283,12 @@ Play purchase:
    `premium: true`.
 
 The app listens to this document. Never change the rules to let the app write
-entitlements. Play purchases are restored from the buyer's Google Play account;
-they do not automatically create a Firestore document, and no backend is
-needed for the current separate-path design.
+entitlements. When a club owner has this grant, a Firebase Function enables
+Premium for clubs they own. Play purchases are verified by a Firebase
+Function; see [deploy.md](deploy.md#configure-server-side-purchase-verification)
+for the Google Play API and service-account setup. The owner purchase is
+verified using its purchase token, while Firestore stores only a hash to prevent
+the same purchase from being linked to another Firebase account.
 
 ## 5. Complete privacy, account deletion, and app-content declarations
 
@@ -310,6 +314,11 @@ The privacy policy should explain, in Spanish and English:
 - Firebase Authentication and Firestore as service providers, the actual
   Firestore data location, purposes, retention, security, user rights and a
   contact email.
+- Google Play purchase tokens are sent to Firebase Functions and the Google
+  Play Developer API for purchase verification. The app does not store raw
+  tokens in Firestore; Firebase stores a hash of the token and a hash of the
+  Firebase account ID to prevent the purchase being claimed by another
+  account. Explain the retention period for these replay-prevention records.
 - Voice recognition is on-device by default. If a user enables the optional
   online recognition setting, audio is sent to Google's speech recognizer.
 - How users can delete their account and associated data.
@@ -452,7 +461,11 @@ Test:
 - Check the Premium feature list and localized price.
 - Buy Premium as a license tester. Confirm the Google Play purchase sheet
   opens, canceling leaves the free version active, and a successful test
-  purchase activates Premium.
+  purchase activates Premium for the owner's clubs.
+- Invite a second Firebase account to one of the owner's clubs and confirm
+  Premium is active for that member without a purchase button or payment.
+- Confirm another club owned by the same account also receives Premium, and
+  that a club owned by a different account does not.
 - Close and reopen the app and confirm the purchase restores from the same
   Play account.
 - Confirm a Firestore grant still works for a separate test Firebase UID.

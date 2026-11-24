@@ -253,16 +253,17 @@ class _PlayersScreenState extends State<PlayersScreen> {
                 badge: S.activePlayersCount(allPlayers.length),
               ),
             ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: allPlayers.isEmpty
-                    ? null
-                    : () => _updateCategories(context),
-                icon: const Icon(Icons.sync, size: 17),
-                label: Text(S.updateCategories),
+            if (store.canManageCategories)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: allPlayers.isEmpty
+                      ? null
+                      : () => _updateCategories(context),
+                  icon: const Icon(Icons.sync, size: 17),
+                  label: Text(S.updateCategories),
+                ),
               ),
-            ),
             if (year != null) _CategoryNotice(year: year),
             if (roster.isNotEmpty)
               Padding(

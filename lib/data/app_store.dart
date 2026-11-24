@@ -12,6 +12,7 @@ import '../models/team.dart';
 import 'entitlements.dart';
 import 'firestore_backend.dart';
 import 'store_backend.dart';
+import 'workspaces.dart';
 
 final _random = Random();
 
@@ -21,16 +22,30 @@ String newId() =>
 
 /// Owns all app data and persists it after every change.
 class AppStore extends ChangeNotifier {
-  AppStore._(this._backend, this.club, this.matches, {this.accountEmail});
+  AppStore._(
+    this._backend,
+    this.club,
+    this.matches, {
+    this.accountEmail,
+    this.workspaceId,
+    this.workspaceRole,
+    this.accountUid,
+  });
 
   final StoreBackend _backend;
-  final Club club;
+  Club club;
 
   /// Newest first.
   final List<VolleyMatch> matches;
 
   /// Google account the data is saved to; null when it only lives on this device.
   final String? accountEmail;
+  final String? workspaceId;
+  String? workspaceRole;
+  final String? accountUid;
+  bool get isWorkspaceOwner => workspaceRole == 'owner';
+  bool get isClubWorkspace => workspaceId != null;
+  bool get canManageCategories => workspaceId == null || isWorkspaceOwner;
 
   MatchSettings _settings = const MatchSettings();
 
@@ -52,8 +67,10 @@ class AppStore extends ChangeNotifier {
 
   /// Bought or granted premium; users can't switch it on in the app.
   bool get premium => _entitlements.has(PaidFeature.premium);
+  bool get clubPremium => _entitlements.clubPremium;
 
   bool get premiumPurchaseSupported => _entitlements.purchaseSupported;
+  bool get canOfferPremiumPurchase => _entitlements.canOfferPurchase;
   bool get loadingPremiumProduct => _entitlements.loadingProduct;
   bool get premiumPurchasePending => _entitlements.purchasePending;
   bool get canBuyPremium => _entitlements.canBuyPremium;
@@ -82,7 +99,13 @@ class AppStore extends ChangeNotifier {
   bool get voiceOn => premium && _voiceEnabled;
 
   /// Stops background work; called when another user's store replaces this one.
-  void close() => _entitlements.close();
+  bool _closed = false;
+
+  void close() {
+    _closed = true;
+    _entitlements.close();
+    if (_backend is FirestoreBackend) _backend.close();
+  }
 
   /// Rules used to prefill new matches (last used).
   MatchSettings get defaultSettings => _settings;
@@ -177,12 +200,31 @@ class AppStore extends ChangeNotifier {
 
   /// The signed-in user's data. Anything recorded on this phone before signing in
   /// is copied into the account the first time the server is reachable.
-  static Future<AppStore> openCloud(String uid, {String? email}) async {
-    final backend = FirestoreBackend(uid);
-    final store = _fromData(backend, await backend.load(), accountEmail: email);
-    store._entitlements = Entitlements(uid)..addListener(store.notifyListeners);
+  static Future<AppStore> openCloud(
+    String uid, {
+    String? email,
+    String? workspaceId,
+    VoidCallback? onWorkspaceAccessRevoked,
+  }) async {
+    final workspaceRole = workspaceId == null
+        ? null
+        : await Workspaces(uid).role(workspaceId);
+    final backend = FirestoreBackend(uid, workspaceId: workspaceId);
+    final store = _fromData(
+      backend,
+      await backend.load(),
+      accountEmail: email,
+      workspaceId: workspaceId,
+      workspaceRole: workspaceRole,
+      uid: uid,
+    );
+    store._entitlements = Entitlements(
+      uid,
+      clubId: workspaceId,
+      workspaceRole: workspaceRole,
+    )..addListener(store.notifyListeners);
     unawaited(store._entitlements.start());
-    if (backend.fromServer) {
+    if (workspaceId == null && backend.fromServer) {
       final local = await PrefsBackend.open();
       if (local.hasData) {
         try {
@@ -194,6 +236,7 @@ class AppStore extends ChangeNotifier {
                 players: old.club.players.map((p) => p.id),
                 teams: old.club.teams.map((t) => t.id),
                 matches: old.matches.map((m) => m.id),
+                categories: old.club.categories.map((c) => c.id),
               );
           if (uploaded) await local.clear();
         } catch (e) {
@@ -202,14 +245,138 @@ class AppStore extends ChangeNotifier {
         }
       }
     }
+    backend.watch(
+      onData: store._applyRemoteData,
+      onError: (error, stackTrace) =>
+          debugPrint('Shared data update failed: $error\n$stackTrace'),
+      onAccessRevoked: onWorkspaceAccessRevoked,
+      onWorkspaceRoleChanged: (role) {
+        if (store.workspaceRole != role) {
+          store.workspaceRole = role;
+          store._entitlements.updateWorkspaceRole(role);
+          store.notifyListeners();
+        }
+      },
+    );
     S.lang = store.language;
     return store;
+  }
+
+  void _applyRemoteData(StoreData data) {
+    if (_closed) return;
+    final incomingClub = data.club == null ? Club() : Club.fromJson(data.club!);
+    _syncById<Player>(
+      club.players,
+      incomingClub.players,
+      (item) => item.id,
+      (current, incoming) => current
+        ..name = incoming.name
+        ..number = incoming.number
+        ..defaultPosition = incoming.defaultPosition
+        ..role = incoming.role
+        ..archived = incoming.archived
+        ..birthYear = incoming.birthYear
+        ..categoryId = incoming.categoryId,
+    );
+    _syncById<Team>(club.teams, incomingClub.teams, (item) => item.id, (
+      current,
+      incoming,
+    ) {
+      current
+        ..name = incoming.name
+        ..categoryId = incoming.categoryId;
+      current.playerIds
+        ..clear()
+        ..addAll(incoming.playerIds);
+    });
+    _syncById<AgeCategory>(
+      club.categories,
+      incomingClub.categories,
+      (item) => item.id,
+      (current, incoming) => current
+        ..name = incoming.name
+        ..minAge = incoming.minAge
+        ..maxAge = incoming.maxAge,
+    );
+
+    final incomingMatches = <VolleyMatch>[];
+    for (final json in data.matches) {
+      try {
+        incomingMatches.add(VolleyMatch.fromJson(json));
+      } catch (e) {
+        debugPrint('Could not update match ${json['id']}: $e');
+      }
+    }
+    _syncById<VolleyMatch>(matches, incomingMatches, (item) => item.id, (
+      current,
+      incoming,
+    ) {
+      current
+        ..teamId = incoming.teamId
+        ..opponent = incoming.opponent
+        ..isHome = incoming.isHome
+        ..settings = incoming.settings
+        ..status = incoming.status
+        ..completedAt = incoming.completedAt;
+      current.sets
+        ..clear()
+        ..addAll(incoming.sets);
+      current.events
+        ..clear()
+        ..addAll(incoming.events);
+    });
+    matches.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+    final settings = data.settings;
+    _language = AppLanguage.values
+        .where((language) => language.name == settings[SettingKeys.language])
+        .firstOrNull;
+    _theme =
+        AppThemeKind.values
+            .where((theme) => theme.name == settings[SettingKeys.theme])
+            .firstOrNull ??
+        AppThemeKind.classic;
+    _onlineVoice = settings[SettingKeys.onlineVoice] as bool? ?? false;
+    _voiceEnabled = settings[SettingKeys.voiceEnabled] as bool? ?? true;
+    _categoriesYear = settings[SettingKeys.categoriesYear] as int?;
+    if (settings[SettingKeys.matchDefaults]
+        case final Map<String, dynamic> json) {
+      _settings = MatchSettings.fromJson(json);
+    }
+    S.lang = language;
+    notifyListeners();
+  }
+
+  static void _syncById<T>(
+    List<T> current,
+    List<T> incoming,
+    String Function(T) id,
+    void Function(T, T) update,
+  ) {
+    final byId = {for (final item in current) id(item): item};
+    final merged = <T>[];
+    for (final fresh in incoming) {
+      final key = id(fresh);
+      final existing = byId[key];
+      if (existing == null) {
+        merged.add(fresh);
+      } else {
+        update(existing, fresh);
+        merged.add(existing);
+      }
+    }
+    current
+      ..clear()
+      ..addAll(merged);
   }
 
   static AppStore _fromData(
     StoreBackend backend,
     StoreData data, {
     String? accountEmail,
+    String? workspaceId,
+    String? workspaceRole,
+    String? uid,
   }) {
     final club = data.club != null
         ? Club.fromJson(data.club!)
@@ -226,18 +393,27 @@ class AppStore extends ChangeNotifier {
     }
     matches.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     final s = data.settings;
-    final store = AppStore._(backend, club, matches, accountEmail: accountEmail)
-      .._language = AppLanguage.values
-          .where((l) => l.name == s[SettingKeys.language])
-          .firstOrNull
-      .._theme =
-          AppThemeKind.values
-              .where((t) => t.name == s[SettingKeys.theme])
-              .firstOrNull ??
-          AppThemeKind.classic
-      .._onlineVoice = s[SettingKeys.onlineVoice] as bool? ?? false
-      .._voiceEnabled = s[SettingKeys.voiceEnabled] as bool? ?? true
-      .._categoriesYear = s[SettingKeys.categoriesYear] as int?;
+    final store =
+        AppStore._(
+            backend,
+            club,
+            matches,
+            accountEmail: accountEmail,
+            workspaceId: workspaceId,
+            workspaceRole: workspaceRole,
+            accountUid: uid,
+          )
+          .._language = AppLanguage.values
+              .where((l) => l.name == s[SettingKeys.language])
+              .firstOrNull
+          .._theme =
+              AppThemeKind.values
+                  .where((t) => t.name == s[SettingKeys.theme])
+                  .firstOrNull ??
+              AppThemeKind.classic
+          .._onlineVoice = s[SettingKeys.onlineVoice] as bool? ?? false
+          .._voiceEnabled = s[SettingKeys.voiceEnabled] as bool? ?? true
+          .._categoriesYear = s[SettingKeys.categoriesYear] as int?;
     if (s[SettingKeys.matchDefaults] case final Map<String, dynamic> json) {
       store._settings = MatchSettings.fromJson(json);
     }
@@ -276,6 +452,44 @@ class AppStore extends ChangeNotifier {
     _backend.saveSetting(SettingKeys.matchDefaults, _settings.toJson());
     _categoriesYear = local.categoriesYear;
     _backend.saveSetting(SettingKeys.categoriesYear, _categoriesYear);
+  }
+
+  /// Moves the current personal dataset into a workspace and clears the source
+  /// only after Firestore confirms all of its records were uploaded.
+  Future<void> movePersonalDataTo(AppStore target) async {
+    final sourceBackend = _backend;
+    final targetBackend = target._backend;
+    if (sourceBackend is! FirestoreBackend ||
+        sourceBackend.workspaceId != null ||
+        targetBackend is! FirestoreBackend ||
+        targetBackend.workspaceId == null ||
+        accountUid != target.accountUid) {
+      throw StateError(
+        'Data can only be moved between this account and its club.',
+      );
+    }
+
+    target.club.categories
+      ..clear()
+      ..addAll(
+        club.categories.map(
+          (category) => AgeCategory.fromJson(category.toJson()),
+        ),
+      );
+    target._importFrom(this, withSettings: false);
+    if (!await FirestoreBackend.flush()) {
+      throw StateError('The club data is still waiting to sync.');
+    }
+    final uploaded = await targetBackend.hasOnServer(
+      players: club.players.map((p) => p.id),
+      teams: club.teams.map((t) => t.id),
+      matches: matches.map((m) => m.id),
+      categories: club.categories.map((c) => c.id),
+    );
+    if (!uploaded) {
+      throw StateError('The club data could not be verified on the server.');
+    }
+    await sourceBackend.clearClubData();
   }
 
   /// Links matches from the single-team version to the migrated team.
@@ -331,6 +545,7 @@ class AppStore extends ChangeNotifier {
     required int minAge,
     int? maxAge,
   }) {
+    _requireCategoryManager();
     final c = AgeCategory(
       id: newId(),
       name: name,
@@ -348,6 +563,7 @@ class AppStore extends ChangeNotifier {
     required int minAge,
     int? maxAge,
   }) {
+    _requireCategoryManager();
     c
       ..name = name
       ..minAge = minAge
@@ -357,6 +573,7 @@ class AppStore extends ChangeNotifier {
 
   /// Players and teams in a deleted category become uncategorised.
   void deleteCategory(AgeCategory c) {
+    _requireCategoryManager();
     club.categories.remove(c);
     for (final p in club.players.where((p) => p.categoryId == c.id)) {
       p.categoryId = null;
@@ -373,6 +590,7 @@ class AppStore extends ChangeNotifier {
   /// New season: recompute every player's category as [year] − birth year.
   /// Returns how many players changed category.
   int reassignCategories({int? year}) {
+    _requireCategoryManager();
     final y = year ?? DateTime.now().year;
     var changed = 0;
     for (final p in club.players.where((p) => p.birthYear != null)) {
@@ -386,6 +604,12 @@ class AppStore extends ChangeNotifier {
     _backend.saveSetting(SettingKeys.categoriesYear, y);
     _saveClub();
     return changed;
+  }
+
+  void _requireCategoryManager() {
+    if (!canManageCategories) {
+      throw StateError('Only the club owner can manage age categories.');
+    }
   }
 
   // ---------------------------------------------------------------- Players
