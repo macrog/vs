@@ -8,6 +8,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'data/account.dart';
 import 'data/app_store.dart';
+import 'data/firestore_backend.dart';
+import 'data/workspaces.dart';
 import 'firebase_options.dart';
 import 'l10n/strings.dart';
 import 'models/enums.dart';
@@ -35,7 +37,8 @@ bool? _portraitOnly;
 void _applyOrientationPolicy() {
   final view = WidgetsBinding.instance.platformDispatcher.implicitView;
   if (view == null || view.physicalSize.isEmpty) return;
-  final portraitOnly = view.physicalSize.shortestSide / view.devicePixelRatio < 600;
+  final portraitOnly =
+      view.physicalSize.shortestSide / view.devicePixelRatio < 600;
   if (portraitOnly == _portraitOnly) return;
   _portraitOnly = portraitOnly;
   SystemChrome.setPreferredOrientations(
@@ -93,7 +96,9 @@ class _BootAppState extends State<BootApp> with WidgetsBindingObserver {
       return;
     }
     try {
-      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
       await Account.init();
       _authChanges = FirebaseAuth.instance.authStateChanges().listen(_onUser);
     } catch (e, stackTrace) {
@@ -101,9 +106,54 @@ class _BootAppState extends State<BootApp> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() {
         _signedOut = true;
-        _error = 'Could not initialize Firebase. Check the Firebase configuration '
+        _error =
+            'Could not initialize Firebase. Check the Firebase configuration '
             'and rebuild with --dart-define-from-file=.env.json.\n$e';
       });
+    }
+  }
+
+  Future<void> _switchWorkspace(
+    String? workspaceId, {
+    bool movePersonalData = false,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw StateError('Sign in before switching workspaces.');
+    final current = _store;
+    if (!await FirestoreBackend.flush()) {
+      throw StateError(
+        'Wait for your changes to sync before switching workspaces.',
+      );
+    }
+    final next = await AppStore.openCloud(
+      user.uid,
+      email: user.email,
+      workspaceId: workspaceId,
+      onWorkspaceAccessRevoked: () => unawaited(_switchWorkspace(null)),
+    );
+    try {
+      if (movePersonalData) {
+        if (current == null ||
+            current.workspaceId != null ||
+            workspaceId == null) {
+          throw StateError('Personal data can only be moved into a club.');
+        }
+        await current.movePersonalDataTo(next);
+      }
+      await Workspaces(user.uid).setActiveWorkspace(workspaceId);
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != user.uid) {
+        next.close();
+        return;
+      }
+      current?.close();
+      setState(() {
+        _store = next;
+        _signedOut = false;
+        _error = null;
+      });
+    } catch (_) {
+      next.close();
+      rethrow;
     }
   }
 
@@ -121,7 +171,13 @@ class _BootAppState extends State<BootApp> with WidgetsBindingObserver {
     }
     try {
       unawaited(Account.refreshUser());
-      final store = await AppStore.openCloud(user.uid, email: user.email);
+      final workspaceId = await Workspaces(user.uid).activeWorkspaceId();
+      final store = await AppStore.openCloud(
+        user.uid,
+        email: user.email,
+        workspaceId: workspaceId,
+        onWorkspaceAccessRevoked: () => unawaited(_switchWorkspace(null)),
+      );
       if (!mounted || FirebaseAuth.instance.currentUser?.uid != user.uid) {
         store.close();
         return;
@@ -149,36 +205,53 @@ class _BootAppState extends State<BootApp> with WidgetsBindingObserver {
         child: !_splashDone || (store == null && !_signedOut)
             ? const SplashView(key: ValueKey('splash'))
             : store != null
-                ? VolleyStatsApp(key: ObjectKey(store), store: store)
-                : _app(key: _signInKey, home: SignInScreen(error: _error)),
+            ? VolleyStatsApp(
+                key: ObjectKey(store),
+                store: store,
+                onWorkspaceChanged: _switchWorkspace,
+              )
+            : _app(
+                key: _signInKey,
+                home: SignInScreen(error: _error),
+              ),
       ),
     );
   }
 }
 
-Widget _app({Key? key, AppThemeKind theme = AppThemeKind.classic, required Widget home}) =>
-    MaterialApp(
-      key: key,
-      title: S.appTitle,
-      theme: buildTheme(theme),
-      locale: Locale(S.lang.name),
-      supportedLocales: [for (final l in AppLanguage.values) Locale(l.name)],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: home,
-    );
+Widget _app({
+  Key? key,
+  AppThemeKind theme = AppThemeKind.classic,
+  required Widget home,
+}) => MaterialApp(
+  key: key,
+  title: S.appTitle,
+  theme: buildTheme(theme),
+  locale: Locale(S.lang.name),
+  supportedLocales: [for (final l in AppLanguage.values) Locale(l.name)],
+  localizationsDelegates: GlobalMaterialLocalizations.delegates,
+  home: home,
+);
 
 class VolleyStatsApp extends StatelessWidget {
-  const VolleyStatsApp({super.key, required this.store});
+  const VolleyStatsApp({
+    super.key,
+    required this.store,
+    this.onWorkspaceChanged,
+  });
 
   final AppStore store;
+  final WorkspaceChangeHandler? onWorkspaceChanged;
 
   @override
   Widget build(BuildContext context) {
     return StoreScope(
       store: store,
+      onWorkspaceChanged: onWorkspaceChanged,
       child: ListenableBuilder(
         listenable: store,
-        builder: (context, _) => _app(theme: store.theme, home: const RootShell()),
+        builder: (context, _) =>
+            _app(theme: store.theme, home: const RootShell()),
       ),
     );
   }
@@ -217,7 +290,10 @@ class _RootShellState extends State<RootShell> {
             selectedIcon: const Icon(Icons.dashboard),
             label: S.navHome,
           ),
-          NavigationDestination(icon: const Icon(Icons.history), label: S.navMatches),
+          NavigationDestination(
+            icon: const Icon(Icons.history),
+            label: S.navMatches,
+          ),
           NavigationDestination(
             icon: const Icon(Icons.person_outline),
             selectedIcon: const Icon(Icons.person),

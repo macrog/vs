@@ -4,12 +4,16 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../l10n/strings.dart';
 import 'firestore_backend.dart';
+import 'workspaces.dart';
+
+class OwnedWorkspaceException implements Exception {}
 
 /// Sign-in through Firebase, with Google or an email and password.
 /// Google uses google_sign_in on Android and Firebase's popup on the web.
 abstract final class Account {
   /// Other platforms have no Firebase configuration and keep data on the device.
-  static bool get supported => kIsWeb || defaultTargetPlatform == TargetPlatform.android;
+  static bool get supported =>
+      kIsWeb || defaultTargetPlatform == TargetPlatform.android;
 
   static FirebaseAuth get _auth => FirebaseAuth.instance;
 
@@ -19,13 +23,17 @@ abstract final class Account {
   }
 
   static bool _isCancel(Object e) =>
-      (e is GoogleSignInException && e.code == GoogleSignInExceptionCode.canceled) ||
+      (e is GoogleSignInException &&
+          e.code == GoogleSignInExceptionCode.canceled) ||
       (e is FirebaseAuthException &&
-          (e.code == 'popup-closed-by-user' || e.code == 'cancelled-popup-request'));
+          (e.code == 'popup-closed-by-user' ||
+              e.code == 'cancelled-popup-request'));
 
   static Future<AuthCredential> _googleCredential() async {
     final account = await GoogleSignIn.instance.authenticate();
-    return GoogleAuthProvider.credential(idToken: account.authentication.idToken);
+    return GoogleAuthProvider.credential(
+      idToken: account.authentication.idToken,
+    );
   }
 
   /// Returns false if the user closed the Google dialog.
@@ -70,8 +78,10 @@ abstract final class Account {
   /// Also sends the confirmation email; failing to send it doesn't undo the sign-up.
   static Future<void> createAccount(String email, String password) async {
     await _useAppLanguage();
-    final result =
-        await _auth.createUserWithEmailAndPassword(email: email, password: password);
+    final result = await _auth.createUserWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
     try {
       await result.user?.sendEmailVerification();
     } catch (e) {
@@ -105,25 +115,35 @@ abstract final class Account {
 
   /// User-facing text for a sign-in or account error.
   static String messageFor(Object e) => switch (e) {
-        FirebaseAuthException(code: 'invalid-credential' || 'wrong-password' || 'user-not-found') =>
-          S.wrongCredentials,
-        FirebaseAuthException(code: 'invalid-email') => S.emailInvalid,
-        FirebaseAuthException(code: 'email-already-in-use') => S.emailInUse,
-        FirebaseAuthException(code: 'weak-password' || 'password-does-not-meet-requirements') =>
-          S.weakPassword,
-        FirebaseAuthException(code: 'too-many-requests') => S.tooManyRequests,
-        FirebaseAuthException(code: 'network-request-failed') => S.noConnection,
-        _ => '${S.signInFailed}\n$e',
-      };
+    FirebaseAuthException(
+      code: 'invalid-credential' || 'wrong-password' || 'user-not-found',
+    ) =>
+      S.wrongCredentials,
+    FirebaseAuthException(code: 'invalid-email') => S.emailInvalid,
+    FirebaseAuthException(code: 'email-already-in-use') => S.emailInUse,
+    FirebaseAuthException(
+      code: 'weak-password' || 'password-does-not-meet-requirements',
+    ) =>
+      S.weakPassword,
+    FirebaseAuthException(code: 'too-many-requests') => S.tooManyRequests,
+    FirebaseAuthException(code: 'network-request-failed') => S.noConnection,
+    _ => '${S.signInFailed}\n$e',
+  };
 
   /// Deletes the user's data and account after they confirm who they are: with Google,
   /// or with [password] for email accounts. Returns false if they cancel.
   static Future<bool> deleteAccount({String? password}) async {
     final user = _auth.currentUser!;
+    final workspaces = Workspaces(user.uid);
+    final memberships = await workspaces.list();
+    if (memberships.any((workspace) => workspace.isOwner)) {
+      throw OwnedWorkspaceException();
+    }
     try {
       if (password != null) {
         await user.reauthenticateWithCredential(
-            EmailAuthProvider.credential(email: user.email!, password: password));
+          EmailAuthProvider.credential(email: user.email!, password: password),
+        );
       } else if (kIsWeb) {
         await user.reauthenticateWithPopup(GoogleAuthProvider());
       } else {
@@ -132,6 +152,12 @@ abstract final class Account {
     } catch (e) {
       if (_isCancel(e)) return false;
       rethrow;
+    }
+    if (!await FirestoreBackend.flush()) {
+      throw StateError('Pending data has not synced.');
+    }
+    for (final workspace in memberships) {
+      await workspaces.removeMember(workspace.id, user.uid);
     }
     await FirestoreBackend(user.uid).deleteAll();
     await user.delete();

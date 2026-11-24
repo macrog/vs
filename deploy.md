@@ -173,14 +173,19 @@ An account has Premium when **any** of these is true:
 
 | Source               | Used for                | How                                                                                                                      |
 | -------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Google Play purchase | Production              | In-app product `premium` (one-time) owned by the phone's Google Play account                                             |
-| Firestore grant      | Testers, gifts, support | Firebase console > Firestore > collection `entitlements` > document id = user's UID > field `premium` (boolean) = `true` |
+| Google Play purchase | Production              | A club owner buys the one-time `premium` product on Google Play. Firebase does not automatically activate clubs. |
+| Firestore club grant  | Clubs, testers, gifts   | Firebase console > `clubs/{clubId}` > boolean field `premium: true` |
+| Firestore user grant  | Personal account grants | Firebase console > `entitlements/{uid}` > boolean field `premium: true` |
 | Test build           | Testing Premium         | Build with `--dart-define=FAKE_BILLING=true`: Premium is always on                                                       |
 
-Deploy the Firestore rules once (they let users read, but never write, `entitlements/{uid}`):
+Club members get Premium from `clubs/{clubId}.premium`. Set that field to
+`true` manually after the club purchase has been confirmed. Set it to `false`
+or delete it when access must end. This plan does not verify Google Play
+purchases server-side or use Cloud Functions, so every club grant is an
+administrator action in the Firebase console.
 
 ```powershell
-firebase deploy --only firestore:rules
+firebase.cmd deploy --only firestore:rules --project volleyballstatistics-526bc
 ```
 
 The user's UID is in Firebase console > Authentication > Users.
@@ -204,10 +209,76 @@ shows the free version unless Premium is bought or granted.
    (`flutter build appbundle --release --dart-define-from-file=.env.json`) to the **Internal testing** track.
 3. Play Console > Monetize > In-app products: create `premium`, set a price, activate it.
 4. Play Console > Settings > License testing: add your Google account, so test purchases aren't charged.
-5. The app picks up a `premium` purchase owned by the phone's Play account at start-up. There is no buy
-   button in the app yet; how users buy is still to be decided.
+5. The owner buys Premium from **Settings > Premium**. Immediately afterward,
+   open Firebase Console > Firestore and set
+   `clubs/{clubId}.premium` to `true`.
+6. Confirm the owner and an invited member both show Premium active in the club.
 
-## 7. Troubleshooting
+## 7. Shared clubs and workspace invitations
+
+Signed-in users can keep using their personal workspace or create/join a shared
+club from **Settings > Workspaces**. Club records live separately from personal
+records in Firestore. Club members can add and edit shared teams, players, and
+matches; the owner manages invitations, membership, and ownership transfer.
+Changes sync automatically. Have one member record a given live match at a
+time; simultaneous edits to the same match can conflict.
+Shared invitation messages put the one-time code on the first line for easy
+copying and include a Google Play install link. The recipient installs the app,
+copies that first line, then joins from **Settings > Workspaces > Join a club
+with a code**. The store link works when the app is available to that user in
+Google Play.
+An account that only has member access cannot create another club; the create
+action is hidden unless the account is new or owns a club. Age-category setup
+and season reassignment are owner-only. Members can still view and use the
+existing categories when working with player and team records.
+
+### Firebase setup
+
+The current Firebase project and Authentication providers are reused. No new
+email provider or manually created Firestore collection is required.
+Invitation codes are one-time codes shared through the device's share sheet;
+Firebase does not email them automatically. Club Premium uses the
+`clubs/{clubId}.premium` Firestore field; no Cloud Functions are used.
+
+1. Back up the Firestore database before the first production rollout.
+2. From the project root, deploy the Firestore rules:
+
+   ```powershell
+   firebase.cmd deploy --only firestore:rules --project volleyballstatistics-526bc
+   ```
+
+   The rules preserve access to existing `users/{uid}` personal data, add
+   member-scoped access to `clubs/{clubId}`. Club Premium is managed manually
+   in Firebase Console. Deploy before installing a build that supports clubs.
+3. Keep the existing Firebase Authentication providers enabled. Each invitee
+   must create/sign in to their own account in this same Firebase project.
+
+### Moving existing data
+
+When a user creates a club from their personal workspace, the app offers to
+start empty or move the current players, teams, categories, and matches into the
+club. Moving requires an internet connection. The app verifies the records are
+on the server before clearing those records from the personal workspace;
+account settings remain personal. If upload or verification fails, the personal
+records are kept.
+
+### Recommended two-account check
+
+1. Sign in as the owner, create a club, and share an invitation code.
+2. Sign in as a second test account, choose **Settings > Workspaces > Join a
+   club with a code**, and enter the code.
+3. Add a player/team as each account and confirm both see the shared changes.
+   Also confirm personal-workspace data remains separate.
+4. As owner, revoke a pending code, remove a member, and test ownership transfer.
+5. Test sign-out/sign-in and offline changes syncing after reconnecting.
+
+Set `clubs/{clubId}.premium` to `true` for each purchased club. Members receive
+Premium from that club field. Set it to `false` or remove it to revoke club
+Premium. Personal-workspace data remains separate. If an owner deletes their
+account, they must first transfer ownership; members can leave without deleting
+the club's records.
+
+## 8. Troubleshooting
 
 | Problem                               | Fix                                                                                               |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------- |

@@ -343,6 +343,90 @@ class S {
     'Your data is saved to this account and syncs whenever there is a connection.',
     'Tus datos se guardan en esta cuenta y se sincronizan cuando hay conexión.',
   );
+  static String get workspaces => _t('Workspaces', 'Espacios de trabajo');
+  static String get personalWorkspace => _t('Personal', 'Personal');
+  static String get personalWorkspaceHint => _t(
+    'Only you can access this data.',
+    'Solo tú puedes acceder a estos datos.',
+  );
+  static String workspaceRole(String role) =>
+      role == 'owner' ? _t('Owner', 'Propietario') : _t('Member', 'Miembro');
+  static String get createWorkspace => _t('Create a club', 'Crear un club');
+  static String get joinWorkspace =>
+      _t('Join a club with a code', 'Unirse a un club con un código');
+  static String get workspaceName => _t('Club name', 'Nombre del club');
+  static String get workspaceNameRequired =>
+      _t('Enter a club name.', 'Introduce el nombre del club.');
+  static String workspaceMoveDataTitle(String name) => _t(
+    'Use your personal data in $name?',
+    '¿Usar tus datos personales en $name?',
+  );
+  static String get workspaceMoveDataHint => _t(
+    'Move your current players, teams, categories and matches into the club so everyone shares the same records. Your personal workspace will then be empty.',
+    'Mueve tus jugadores, equipos, categorías y partidos actuales al club para que todos compartan los mismos datos. Tu espacio personal quedará vacío.',
+  );
+  static String get workspaceMoveData => _t('Move my data', 'Mover mis datos');
+  static String get workspaceStartEmpty => _t('Start empty', 'Empezar vacío');
+  static String get workspaceInvitation =>
+      _t('Club invitation code', 'Código de invitación al club');
+  static String get workspaceInvitationHint => _t(
+    'Ask the club owner to share an invitation code with you.',
+    'Pide al propietario del club que te comparta un código de invitación.',
+  );
+  static String get workspaceInvite =>
+      _t('Invite a member', 'Invitar a un miembro');
+  static String get workspaceInviteCreated =>
+      _t('Invitation code created', 'Código de invitación creado');
+  static String workspaceInviteShare(String name, String code) => _t(
+    '$code\n\nOne-time invitation code for the club "$name" in Volleyball Statistics.\nInstall the app from Google Play:\nhttps://play.google.com/store/apps/details?id=com.volleystats.volleyball_stats\nAfter installing, open Settings > Workspaces > Join a club with a code and paste the first line.',
+    '$code\n\nCódigo de invitación de un solo uso para el club "$name" en Volleyball Statistics.\nInstala la aplicación desde Google Play:\nhttps://play.google.com/store/apps/details?id=com.volleystats.volleyball_stats\nDespués de instalarla, abre Ajustes > Espacios de trabajo > Unirse a un club con un código y pega la primera línea.',
+  );
+  static String get workspaceShare => _t('Share code', 'Compartir código');
+  static String get workspaceCopy => _t('Copy code', 'Copiar código');
+  static String get workspaceCopied =>
+      _t('Invitation code copied.', 'Código de invitación copiado.');
+  static String get workspaceMembers => _t('Members', 'Miembros');
+  static String get workspaceCollaborationHint => _t(
+    'Shared changes sync automatically. Have one person record a live match at a time to avoid conflicting edits.',
+    'Los cambios compartidos se sincronizan automáticamente. Una sola persona debe registrar cada partido en directo para evitar conflictos.',
+  );
+  static String get workspacePendingInvites =>
+      _t('Pending invitations', 'Invitaciones pendientes');
+  static String get workspaceRevokeInvite =>
+      _t('Revoke invitation', 'Revocar invitación');
+  static String workspaceRemoveMemberQ(String member) =>
+      _t('Remove $member from this club?', '¿Eliminar a $member de este club?');
+  static String get workspaceRemoveMember =>
+      _t('Remove member', 'Eliminar miembro');
+  static String get workspaceTransferOwnership =>
+      _t('Transfer ownership', 'Transferir propiedad');
+  static String workspaceTransferOwnershipQ(String member) => _t(
+    'Make $member the club owner?',
+    '¿Hacer que $member sea el propietario del club?',
+  );
+  static String get workspaceTransferOwnershipBody => _t(
+    'You will become a regular member. The new owner will manage invitations and membership.',
+    'Pasarás a ser un miembro. El nuevo propietario gestionará las invitaciones y los miembros.',
+  );
+  static String get workspaceLeave => _t('Leave club', 'Salir del club');
+  static String get workspaceLeaveQ =>
+      _t('Leave this club?', '¿Salir de este club?');
+  static String get workspaceLeaveBody => _t(
+    'You will lose access to its shared players, teams and matches.',
+    'Perderás el acceso a sus jugadores, equipos y partidos compartidos.',
+  );
+  static String get workspaceOperationFailed => _t(
+    'Could not complete the workspace action. Check your connection and try again.',
+    'No se pudo completar la acción. Comprueba la conexión e inténtalo de nuevo.',
+  );
+  static String get workspaceCodeInvalid => _t(
+    'The invitation code is invalid or has already been used.',
+    'El código de invitación no es válido o ya se ha usado.',
+  );
+  static String get workspaceOwnerDeleteBlocked => _t(
+    'Transfer ownership of your club before deleting this account.',
+    'Transfiere la propiedad de tu club antes de borrar esta cuenta.',
+  );
   static String get signOut => _t('Sign out', 'Cerrar sesión');
   static String get signOutQ => _t('Sign out?', '¿Cerrar sesión?');
   static String get signOutBody => _t(
@@ -357,8 +441,8 @@ class S {
   static String get deleteAccountQ =>
       _t('Delete your account?', '¿Eliminar tu cuenta?');
   static String get deleteAccountBody => _t(
-    'All your players, teams, matches and settings will be deleted for good. You\'ll be asked to confirm your account first.',
-    'Se eliminarán para siempre todos tus jugadores, equipos, partidos y ajustes. Antes tendrás que confirmar tu cuenta.',
+    'Your personal players, teams, matches and settings will be deleted. Your shared club data stays with the club. You\'ll be asked to confirm your account first.',
+    'Se eliminarán tus jugadores, equipos, partidos y ajustes personales. Los datos compartidos del club se conservarán. Antes tendrás que confirmar tu cuenta.',
   );
   static String get deleteAccountFailed => _t(
     'Couldn\'t delete the account. Check your connection and try again.',
@@ -1330,6 +1414,20 @@ class S {
   static String get premiumInactive => _t('Not active', 'No activo');
   static String premiumBuy(String price) =>
       _t('Get Premium · $price', 'Obtener Premium · $price');
+  static String premiumBuyClub(String price) =>
+      _t('Get club Premium · $price', 'Obtener Premium para el club · $price');
+  static String get premiumClubOwnerInfo => _t(
+    'After an owner buys Premium, set this club’s premium field to true in Firebase. That activates Premium for all members.',
+    'Después de que el propietario compre Premium, establece el campo premium de este club a true en Firebase. Así se activa Premium para todos los miembros.',
+  );
+  static String get premiumClubMemberInfo => _t(
+    'Club Premium is managed by the owner. Members do not need to purchase it.',
+    'El propietario gestiona Premium para el club. Los miembros no necesitan comprarlo.',
+  );
+  static String get premiumClubActive => _t(
+    'The owner’s Premium is active for this club and its members.',
+    'El Premium del propietario está activo para este club y sus miembros.',
+  );
   static String get premiumLoadingPrice =>
       _t('Loading price…', 'Cargando precio…');
   static String get premiumPriceUnavailable =>

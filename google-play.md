@@ -11,7 +11,8 @@ and the linked Google documentation.
 - The app is a **free download** with an optional, fixed-price, one-time Premium
   upgrade. The Play product ID in the app is `premium`.
 - Selected accounts can also receive Premium through a manual Firestore grant.
-  A Play purchase does not need to be copied into Firestore.
+  For club access, set `clubs/{clubId}.premium` to `true` manually in
+  Firestore. This configuration does not require a paid Firebase plan.
 - The Android application ID is `com.volleystats.volleyball_stats`. Choose
   carefully: Google Play does not let you change the application ID after the
   app is created.
@@ -282,9 +283,10 @@ Play purchase:
    `premium: true`.
 
 The app listens to this document. Never change the rules to let the app write
-entitlements. Play purchases are restored from the buyer's Google Play account;
-they do not automatically create a Firestore document, and no backend is
-needed for the current separate-path design.
+entitlements. To grant a club, add `premium: true` to
+`clubs/{clubId}` in Firebase Console. Remove the field or set it to `false`
+to revoke club Premium. Play purchases are not server-verified in the Spark
+plan design.
 
 ## 5. Complete privacy, account deletion, and app-content declarations
 
@@ -452,10 +454,18 @@ Test:
 - Check the Premium feature list and localized price.
 - Buy Premium as a license tester. Confirm the Google Play purchase sheet
   opens, canceling leaves the free version active, and a successful test
-  purchase activates Premium.
+  purchase activates Premium for the owner's account.
+- In Firebase Console, set `clubs/{clubId}.premium` to `true` for the club
+  purchased by the owner.
+- Invite a second Firebase account to one of the owner's clubs and confirm
+  Premium is active for that member without a purchase button or payment.
+- Confirm a club with `premium: false` or no `premium` field does not receive
+  Premium.
 - Close and reopen the app and confirm the purchase restores from the same
   Play account.
-- Confirm a Firestore grant still works for a separate test Firebase UID.
+- Confirm a `entitlements/{uid}.premium` Firestore grant works for a separate test Firebase UID.
+- Confirm `clubs/{clubId}.premium = true` unlocks Premium for that club's
+  owner and invited members, and `false` revokes it.
 - Test account deletion, including removal of its entitlement document.
 - Check the app on supported Android versions/devices and verify there are no
   crashes or blocked flows.

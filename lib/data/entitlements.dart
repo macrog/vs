@@ -33,23 +33,32 @@ const fakeBilling = bool.fromEnvironment('FAKE_BILLING');
 /// granted in Firestore at `entitlements/{uid}` (`{premium: true}`, which only the
 /// Firebase console or a server can write), or this is a test build.
 class Entitlements extends ChangeNotifier {
-  Entitlements(this._uid);
+  Entitlements(this._uid, {this._clubId, String? workspaceRole})
+    : _isClubOwner = workspaceRole == 'owner';
 
   /// Nothing unlocked: data kept on this device only.
-  Entitlements.none() : _uid = null;
+  Entitlements.none() : _uid = null, _clubId = null, _isClubOwner = false;
 
   final String? _uid;
+  final String? _clubId;
   final _granted = <PaidFeature>{};
   final _owned = <PaidFeature>{};
   final _subscriptions = <StreamSubscription<Object?>>[];
+  bool _isClubOwner;
+  bool _clubPremium = false;
   ProductDetails? _premiumProduct;
   PremiumPurchaseIssue? _purchaseIssue;
   bool _loadingProduct = false;
   bool _purchasePending = false;
   bool _closed = false;
 
-  bool has(PaidFeature feature) =>
-      fakeBilling || _granted.contains(feature) || _owned.contains(feature);
+  bool has(PaidFeature feature) {
+    if (fakeBilling) return true;
+    if (_clubId != null) {
+      return feature == PaidFeature.premium && _clubPremium;
+    }
+    return _granted.contains(feature) || _owned.contains(feature);
+  }
 
   bool get purchaseSupported =>
       _uid != null &&
@@ -61,7 +70,10 @@ class Entitlements extends ChangeNotifier {
   bool get purchasePending => _purchasePending;
   PremiumPurchaseIssue? get purchaseIssue => _purchaseIssue;
   bool get canBuyPremium =>
-      purchaseSupported && _premiumProduct != null && !has(PaidFeature.premium);
+      canOfferPurchase && _premiumProduct != null && !has(PaidFeature.premium);
+  bool get canOfferPurchase =>
+      purchaseSupported && (_clubId == null || _isClubOwner);
+  bool get clubPremium => _clubPremium;
 
   Future<void> start() async {
     final uid = _uid;
@@ -84,6 +96,24 @@ class Entitlements extends ChangeNotifier {
                 debugPrint('Granted features unavailable: $e'),
           ),
     );
+
+    final clubId = _clubId;
+    if (clubId != null) {
+      _subscriptions.add(
+        FirebaseFirestore.instance
+            .collection('clubs')
+            .doc(clubId)
+            .snapshots()
+            .listen(
+              (doc) {
+                _clubPremium = doc.data()?['premium'] == true;
+                _notify();
+              },
+              onError: (Object e) =>
+                  debugPrint('Club Premium status unavailable: $e'),
+            ),
+      );
+    }
 
     if (!purchaseSupported) return;
     final store = InAppPurchase.instance;
@@ -113,6 +143,13 @@ class Entitlements extends ChangeNotifier {
     if (!purchaseSupported || _loadingProduct) return;
     final store = InAppPurchase.instance;
     await _loadPremiumProduct(store);
+  }
+
+  void updateWorkspaceRole(String? role) {
+    final isOwner = role == 'owner';
+    if (_isClubOwner == isOwner) return;
+    _isClubOwner = isOwner;
+    _notify();
   }
 
   Future<void> _loadPremiumProduct(InAppPurchase store) async {
@@ -188,7 +225,7 @@ class Entitlements extends ChangeNotifier {
       if (feature != null &&
           (p.status == PurchaseStatus.purchased ||
               p.status == PurchaseStatus.restored)) {
-        _owned.add(feature);
+        if (_clubId == null) _owned.add(feature);
         _purchasePending = false;
         _purchaseIssue = null;
       } else if (p.status == PurchaseStatus.pending) {
