@@ -32,7 +32,7 @@ class OnCourtPlayerGrid extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final pos in CourtDiagram.rowsFor(
+            for (final zone in CourtDiagram.rowsFor(
               rotation.length,
             ).expand((r) => r))
               SizedBox(
@@ -40,7 +40,11 @@ class OnCourtPlayerGrid extends StatelessWidget {
                 height: 64,
                 child: Builder(
                   builder: (context) {
-                    final id = rotation[pos - 1];
+                    final slot = CourtDiagram.slotForZone(
+                      rotation.length,
+                      zone,
+                    )!;
+                    final id = rotation[slot - 1];
                     final p = club.playerById(id);
                     final isSelected = selected.contains(id);
                     return Material(
@@ -63,7 +67,7 @@ class OnCourtPlayerGrid extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                '${p?.name ?? S.unknownPlayer} · ${S.positionShort(pos)}',
+                                '${p?.name ?? S.unknownPlayer} · ${S.positionShort(zone)}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.bodySmall,

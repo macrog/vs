@@ -5,6 +5,7 @@ import '../../models/enums.dart';
 import '../../models/match.dart';
 import '../../models/team.dart';
 import '../store_scope.dart';
+import '../widgets/court_diagram.dart';
 import '../widgets/lineup_editor.dart';
 import 'live_match_screen.dart';
 
@@ -65,7 +66,8 @@ class _SetupScreenState extends State<SetupScreen> {
     final lineup = List<String?>.filled(size, null);
     for (final p in _candidates) {
       final pos = p.defaultPosition;
-      if (pos != null && pos <= size) lineup[pos - 1] = p.id;
+      final slot = pos == null ? null : CourtDiagram.slotForZone(size, pos);
+      if (slot != null) lineup[slot - 1] = p.id;
     }
     return lineup;
   }
