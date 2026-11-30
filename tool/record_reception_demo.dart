@@ -42,7 +42,7 @@ Future<void> main() async {
     StoreScope(
       store: store,
       child: MaterialApp(
-        theme: buildTheme(AppThemeKind.classic),
+        theme: buildTheme(AppThemeKind.light),
         home: LiveMatchScreen(matchId: match.id),
       ),
     ),

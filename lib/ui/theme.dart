@@ -3,21 +3,22 @@ import 'package:flutter/material.dart';
 import '../l10n/strings.dart';
 import '../models/enums.dart';
 
-// Brand palette taken from the app icon / splash artwork.
+// Retained for the app icon / splash artwork.
 const brandNavy = Color(0xFF0A1A4F);
-const brandBlue = Color(0xFF1E4FD8);
-const brandGold = Color(0xFFFFB300);
 
 const _black = Color(0xFF000000);
 const _white = Color(0xFFFFFFFF);
-const _signalYellow = Color(0xFFFFD600);
 
 /// Side, rating and court colours, which differ per theme.
 @immutable
 class StatColors extends ThemeExtension<StatColors> {
   const StatColors({
     required this.us,
+    required this.usContainer,
+    required this.onUsContainer,
     required this.them,
+    required this.themContainer,
+    required this.onThemContainer,
     required this.neutral,
     required this.attack,
     required this.ratings,
@@ -37,14 +38,23 @@ class StatColors extends ThemeExtension<StatColors> {
   });
 
   static const standard = StatColors(
-    us: Color(0xFF2E7D32),
-    them: Color(0xFFC62828),
-    neutral: Color(0xFF607D8B),
-    attack: Color(0xFF3F51B5),
-    ratings: [Color(0xFFC62828), Color(0xFFEF6C00), Color(0xFF7CB342), Color(0xFF2E7D32)],
-    inProgress: Color(0xFFFFC107),
-    onInProgress: _white,
-    highlight: Color(0xFFFFECB3),
+    us: Color(0xFF166534),
+    usContainer: Color(0xFFDCFCE7),
+    onUsContainer: Color(0xFF14532D),
+    them: Color(0xFFBA1A1A),
+    themContainer: Color(0xFFFFDAD6),
+    onThemContainer: Color(0xFF93000A),
+    neutral: Color(0xFF5B5E6D),
+    attack: Color(0xFF0037B0),
+    ratings: [
+      Color(0xFFBA1A1A),
+      Color(0xFFF59E0B),
+      Color(0xFF0037B0),
+      Color(0xFF166534),
+    ],
+    inProgress: Color(0xFFF59E0B),
+    onInProgress: _black,
+    highlight: Color(0xFFFEF3C7),
     court: Color(0xFFFFCC80),
     frontZone: Color(0xFFFFB74D),
     courtLine: _white,
@@ -57,30 +67,42 @@ class StatColors extends ThemeExtension<StatColors> {
     nameplateBorder: Color(0x00000000),
   );
 
-  /// Side and rating colours carry white text at 7:1 or more.
-  static const highContrast = StatColors(
-    us: Color(0xFF1B5E20),
-    them: Color(0xFFA30000),
-    neutral: Color(0xFF37474F),
-    attack: Color(0xFF283593),
-    ratings: [Color(0xFFA30000), Color(0xFF8F3A00), Color(0xFF3D5A00), Color(0xFF1B5E20)],
-    inProgress: _signalYellow,
-    onInProgress: _black,
-    highlight: _signalYellow,
-    court: _white,
-    frontZone: Color(0xFFE6E6E6),
-    courtLine: _black,
-    net: _black,
-    discBorder: _black,
-    discLabel: _black,
-    discNumber: _black,
-    serverRing: _black,
-    nameplate: _white,
-    nameplateBorder: _black,
+  static const dark = StatColors(
+    us: Color(0xFF4ADE80),
+    usContainer: Color(0xFF14532D),
+    onUsContainer: Color(0xFFDCFCE7),
+    them: Color(0xFFFF897D),
+    themContainer: Color(0xFF690005),
+    onThemContainer: Color(0xFFFFDAD6),
+    neutral: Color(0xFF94A3B8),
+    attack: Color(0xFFB7C4FF),
+    ratings: [
+      Color(0xFFFF897D),
+      Color(0xFFF59E0B),
+      Color(0xFFB7C4FF),
+      Color(0xFF4ADE80),
+    ],
+    inProgress: Color(0xFFF59E0B),
+    onInProgress: Color(0xFF0F1624),
+    highlight: Color(0xFF212B3F),
+    court: Color(0xFFFFCC80),
+    frontZone: Color(0xFFFFB74D),
+    courtLine: _white,
+    net: Color(0xDD000000),
+    discBorder: Color(0x8A000000),
+    discLabel: Color(0x8A000000),
+    discNumber: Color(0xDD000000),
+    serverRing: Color(0xFFFF8F00),
+    nameplate: Color(0xD9FFFFFF),
+    nameplateBorder: Color(0x00000000),
   );
 
   final Color us;
+  final Color usContainer;
+  final Color onUsContainer;
   final Color them;
+  final Color themContainer;
+  final Color onThemContainer;
 
   /// Events with no winner, such as substitutions.
   final Color neutral;
@@ -110,10 +132,10 @@ class StatColors extends ThemeExtension<StatColors> {
       Theme.of(context).extension<StatColors>() ?? standard;
 
   Color side(Side? side) => switch (side) {
-        Side.us => us,
-        Side.them => them,
-        null => neutral,
-      };
+    Side.us => us,
+    Side.them => them,
+    null => neutral,
+  };
 
   Color rating(int r) => ratings[r];
 
@@ -121,12 +143,15 @@ class StatColors extends ThemeExtension<StatColors> {
   StatColors copyWith() => this;
 
   @override
-  StatColors lerp(StatColors? other, double t) => t < 0.5 || other == null ? this : other;
+  StatColors lerp(StatColors? other, double t) =>
+      t < 0.5 || other == null ? this : other;
 }
 
-Color sideColor(BuildContext context, Side? side) => StatColors.of(context).side(side);
+Color sideColor(BuildContext context, Side? side) =>
+    StatColors.of(context).side(side);
 
-Color ratingColor(BuildContext context, int rating) => StatColors.of(context).rating(rating);
+Color ratingColor(BuildContext context, int rating) =>
+    StatColors.of(context).rating(rating);
 
 @immutable
 class PlayerRolePalette extends ThemeExtension<PlayerRolePalette> {
@@ -140,276 +165,182 @@ class PlayerRolePalette extends ThemeExtension<PlayerRolePalette> {
     Color(0xFF2E7D32),
     Color(0xFF37474F),
   ]);
-  static const soft = PlayerRolePalette([
-    Color(0xFFD7E3FC),
-    Color(0xFFB2DFDB),
-    Color(0xFFE1BEE7),
-    Color(0xFFFFCC80),
-    Color(0xFFC5E1A5),
-    Color(0xFFCFD8DC),
-  ]);
-  static const highContrast = PlayerRolePalette([
-    _black,
-    Color(0xFF283593),
-    Color(0xFFA30000),
-    Color(0xFF8F3A00),
-    Color(0xFF1B5E20),
-    _signalYellow,
-  ]);
-
   final List<Color> colors;
 
   Color color(PlayerRole role) => colors[role.index];
 
   @override
-  PlayerRolePalette copyWith({List<Color>? colors}) => PlayerRolePalette(colors ?? this.colors);
+  PlayerRolePalette copyWith({List<Color>? colors}) =>
+      PlayerRolePalette(colors ?? this.colors);
 
   @override
   PlayerRolePalette lerp(PlayerRolePalette? other, double t) {
     if (other == null) return this;
     return PlayerRolePalette([
-      for (var i = 0; i < colors.length; i++) Color.lerp(colors[i], other.colors[i], t)!,
+      for (var i = 0; i < colors.length; i++)
+        Color.lerp(colors[i], other.colors[i], t)!,
     ]);
   }
 }
 
-const _softScheme = ColorScheme(
-  brightness: Brightness.light,
-  primary: Color(0xFF9E9E9E),
-  onPrimary: Color(0xFF000000),
-  primaryContainer: Color(0xFFEEEEEE),
-  onPrimaryContainer: Color(0xFF767676),
-  primaryFixed: Color(0xFFEEEEEE),
-  primaryFixedDim: Color(0xFFDADADA),
-  onPrimaryFixed: Color(0xFF626262),
-  onPrimaryFixedVariant: Color(0xFF8A8A8A),
-  secondary: Color(0xFFB8C6EA),
-  onSecondary: Color(0xFF000000),
-  secondaryContainer: Color(0xFFFFFFFF),
-  onSecondaryContainer: Color(0xFF909EC2),
-  secondaryFixed: Color(0xFFFFFFFF),
-  secondaryFixedDim: Color(0xFFF4FFFF),
-  onSecondaryFixed: Color(0xFF7C8AAE),
-  onSecondaryFixedVariant: Color(0xFFA4B2D6),
-  tertiary: Color(0xFF78D2D9),
-  onTertiary: Color(0xFF000000),
-  tertiaryContainer: Color(0xFFC8FFFF),
-  onTertiaryContainer: Color(0xFF50AAB1),
-  tertiaryFixed: Color(0xFFC8FFFF),
-  tertiaryFixedDim: Color(0xFFB4FFFF),
-  onTertiaryFixed: Color(0xFF3C969D),
-  onTertiaryFixedVariant: Color(0xFF64BEC5),
-  error: Color(0xFFBA1A1A),
-  onError: Color(0xFFFFFFFF),
-  errorContainer: Color(0xFFFFDAD6),
-  onErrorContainer: Color(0xFF93000A),
-  surface: Color(0xFFFFFBFE),
-  onSurface: Color(0xFF1C1B1F),
-  onSurfaceVariant: Color(0xFF49454F),
-  surfaceDim: Color(0xFFE6E0E9),
-  surfaceBright: Color(0xFFFFFBFE),
-  surfaceContainerLowest: Color(0xFFFFFFFF),
-  surfaceContainerLow: Color(0xFFF7F2FA),
-  surfaceContainer: Color(0xFFF3EDF7),
-  surfaceContainerHigh: Color(0xFFECE6F0),
-  surfaceContainerHighest: Color(0xFFE6E0E9),
-  outline: Color(0xFF79747E),
-  outlineVariant: Color(0xFFCAC4D0),
-  shadow: Color(0xFF000000),
-  scrim: Color(0xFF000000),
-  inverseSurface: Color(0xFF313033),
-  onInverseSurface: Color(0xFFF4EFF4),
-  inversePrimary: Color(0xFF8A8A8A),
-  surfaceTint: Color(0xFF9E9E9E),
-);
+const courtAmber = Color(0xFFF59E0B);
+const courtAmberSoft = Color(0xFFFEF3C7);
 
-ThemeData buildTheme([AppThemeKind kind = AppThemeKind.classic]) =>
-    switch (kind) {
-      AppThemeKind.classic => _classicTheme(),
-      AppThemeKind.soft => _softTheme(),
-      AppThemeKind.highContrast => _highContrastTheme(),
-    };
+ThemeData buildTheme([AppThemeKind kind = AppThemeKind.light]) =>
+    _courtPulseTheme(kind == AppThemeKind.dark);
 
-/// Black on white, black chrome, signal yellow for selection; outlines replace tone.
-ThemeData _highContrastTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: brandBlue, contrastLevel: 1).copyWith(
-    primary: _black,
-    onPrimary: _white,
-    primaryContainer: _signalYellow,
-    onPrimaryContainer: _black,
-    secondary: _signalYellow,
-    onSecondary: _black,
-    secondaryContainer: _signalYellow,
-    onSecondaryContainer: _black,
-    tertiary: _black,
-    onTertiary: _white,
-    error: const Color(0xFFA30000),
-    onError: _white,
-    surface: _white,
-    onSurface: _black,
-    onSurfaceVariant: _black,
-    surfaceContainerLowest: _white,
-    surfaceContainerLow: _white,
-    surfaceContainer: _white,
-    surfaceContainerHigh: _white,
-    surfaceContainerHighest: const Color(0xFFEBEBEB),
-    outline: _black,
-    outlineVariant: _black,
-    surfaceTint: Colors.transparent,
-  );
-  const edge = BorderSide(color: _black, width: 1.5);
-  bool selected(Set<WidgetState> s) => s.contains(WidgetState.selected);
-  OutlineInputBorder field(double width) => OutlineInputBorder(
-        borderSide: BorderSide(color: _black, width: width),
+ThemeData _courtPulseTheme(bool dark) {
+  const white = Color(0xFFFFFFFF);
+  const lightNav = Color(0xFF0F172A);
+  const darkNav = Color(0xFF0F1624);
+  final navSurface = dark ? darkNav : lightNav;
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: dark ? const Color(0xFF2563EB) : const Color(0xFF1D4ED8),
+        brightness: dark ? Brightness.dark : Brightness.light,
+      ).copyWith(
+        primary: dark ? const Color(0xFFB7C4FF) : const Color(0xFF0037B0),
+        onPrimary: dark ? const Color(0xFF002682) : white,
+        primaryContainer: dark
+            ? const Color(0xFF2563EB)
+            : const Color(0xFF1D4ED8),
+        onPrimaryContainer: white,
+        secondary: courtAmber,
+        onSecondary: navSurface,
+        secondaryContainer: dark
+            ? const Color(0xFF004C6E)
+            : const Color(0xFFE5F2FF),
+        onSecondaryContainer: dark
+            ? const Color(0xFFE5F2FF)
+            : const Color(0xFF00344D),
+        tertiary: courtAmber,
+        onTertiary: navSurface,
+        tertiaryContainer: courtAmberSoft,
+        onTertiaryContainer: const Color(0xFF472A00),
+        error: dark ? const Color(0xFFFF897D) : const Color(0xFFBA1A1A),
+        onError: dark ? const Color(0xFF690005) : white,
+        errorContainer: dark
+            ? const Color(0xFF690005)
+            : const Color(0xFFFFDAD6),
+        onErrorContainer: dark
+            ? const Color(0xFFFFDAD6)
+            : const Color(0xFF93000A),
+        surface: dark ? const Color(0xFF0B0F19) : const Color(0xFFF5F6FA),
+        onSurface: dark ? const Color(0xFFF1F5F9) : const Color(0xFF1A1B23),
+        onSurfaceVariant: dark
+            ? const Color(0xFF94A3B8)
+            : const Color(0xFF5B5E6D),
+        surfaceContainerLowest: dark
+            ? const Color(0xFF131926)
+            : const Color(0xFFFFFFFF),
+        surfaceContainerLow: dark
+            ? const Color(0xFF1A2233)
+            : const Color(0xFFF0F1F8),
+        surfaceContainer: dark
+            ? const Color(0xFF212B3F)
+            : const Color(0xFFE8E9F2),
+        surfaceContainerHigh: dark
+            ? const Color(0xFF2A354C)
+            : const Color(0xFFE0E1EC),
+        surfaceContainerHighest: dark
+            ? const Color(0xFF2A354C)
+            : const Color(0xFFE0E1EC),
+        outline: dark ? const Color(0xFF64748B) : const Color(0xFF747686),
+        outlineVariant: dark
+            ? const Color(0xFF263147)
+            : const Color(0xFFD5D7E4),
+        inversePrimary: dark
+            ? const Color(0xFF0037B0)
+            : const Color(0xFFB7C4FF),
+        surfaceTint: Colors.transparent,
       );
-  return ThemeData(
-    useMaterial3: true,
-    colorScheme: scheme,
-    scaffoldBackgroundColor: _white,
-    extensions: const [StatColors.highContrast, PlayerRolePalette.highContrast],
-    appBarTheme: const AppBarTheme(
-      backgroundColor: _black,
-      foregroundColor: _white,
-      surfaceTintColor: Colors.transparent,
-      centerTitle: false,
-    ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: _black,
-      indicatorColor: _signalYellow,
-      iconTheme: WidgetStateProperty.resolveWith(
-        (s) => IconThemeData(color: selected(s) ? _black : _white),
-      ),
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (s) => TextStyle(
-          fontSize: 12,
-          fontWeight: selected(s) ? FontWeight.w700 : FontWeight.w500,
-          color: selected(s) ? _signalYellow : _white,
-        ),
-      ),
-    ),
-    cardTheme: const CardThemeData(
-      color: _white,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(12)),
-        side: edge,
-      ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(side: const BorderSide(color: _black, width: 2)),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      border: field(1.5),
-      enabledBorder: field(1.5),
-      focusedBorder: field(3),
-    ),
-    chipTheme: const ChipThemeData(
-      side: edge,
-      selectedColor: _signalYellow,
-      checkmarkColor: _black,
-    ),
-    listTileTheme: const ListTileThemeData(
-      selectedColor: _black,
-      selectedTileColor: _signalYellow,
-    ),
-    dividerTheme: const DividerThemeData(color: _black, thickness: 1),
-    dataTableTheme: const DataTableThemeData(
-      headingTextStyle: TextStyle(fontWeight: FontWeight.w700, color: _black),
-      dividerThickness: 1,
-    ),
-    dialogTheme: const DialogThemeData(
-      backgroundColor: _white,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(28)),
-        side: BorderSide(color: _black, width: 2),
-      ),
-    ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: _white,
-      surfaceTintColor: Colors.transparent,
-      dragHandleColor: _black,
-    ),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: _signalYellow,
-      foregroundColor: _black,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(16)),
-        side: BorderSide(color: _black, width: 2),
-      ),
-    ),
+  bool selected(Set<WidgetState> states) =>
+      states.contains(WidgetState.selected);
+  final edge = BorderSide(color: scheme.outlineVariant);
+  final shape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(20),
+    side: edge,
   );
-}
+  OutlineInputBorder inputBorder() => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(10),
+    borderSide: edge,
+  );
 
-ThemeData _softTheme() {
-  const scheme = _softScheme;
-  bool selected(Set<WidgetState> s) => s.contains(WidgetState.selected);
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
-    extensions: const [PlayerRolePalette.soft],
+    extensions: [
+      dark ? StatColors.dark : StatColors.standard,
+      PlayerRolePalette.classic,
+    ],
     appBarTheme: AppBarTheme(
-      backgroundColor: scheme.surfaceContainer,
+      backgroundColor: scheme.surface,
       foregroundColor: scheme.onSurface,
       surfaceTintColor: Colors.transparent,
       centerTitle: false,
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: scheme.surfaceContainer,
-      indicatorColor: scheme.secondary,
+      backgroundColor: navSurface,
+      indicatorColor: courtAmber,
+      surfaceTintColor: Colors.transparent,
       iconTheme: WidgetStateProperty.resolveWith(
-        (s) => IconThemeData(
-            color: selected(s) ? scheme.onSecondary : scheme.onSurfaceVariant),
-      ),
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (s) => TextStyle(
-          fontSize: 12,
-          fontWeight: selected(s) ? FontWeight.w600 : FontWeight.normal,
-          color: selected(s) ? scheme.onSurface : scheme.onSurfaceVariant,
+        (states) => IconThemeData(
+          color: selected(states) ? navSurface : const Color(0xFF94A3B8),
         ),
       ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: selected(states) ? courtAmber : const Color(0xFF94A3B8),
+        ),
+      ),
+    ),
+    cardTheme: CardThemeData(
+      color: scheme.surfaceContainerLowest,
+      elevation: 0,
+      shape: shape,
+      margin: EdgeInsets.zero,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: scheme.surfaceContainerLowest,
+      border: inputBorder(),
+      enabledBorder: inputBorder(),
+      focusedBorder: inputBorder().copyWith(
+        borderSide: BorderSide(color: scheme.primary, width: 2),
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: scheme.surfaceContainerLow,
+      side: edge,
+      shape: const StadiumBorder(),
+      labelStyle: TextStyle(color: scheme.onSurfaceVariant),
+      checkmarkColor: scheme.onSecondaryContainer,
+      selectedColor: scheme.secondaryContainer,
+    ),
+    dividerTheme: DividerThemeData(color: scheme.outlineVariant),
+    dialogTheme: DialogThemeData(
+      backgroundColor: scheme.surfaceContainerLowest,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: scheme.surfaceContainerLowest,
+      surfaceTintColor: Colors.transparent,
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: scheme.tertiary,
-      foregroundColor: scheme.onTertiary,
+      backgroundColor: scheme.primaryContainer,
+      foregroundColor: scheme.onPrimaryContainer,
     ),
-  );
-}
-
-ThemeData _classicTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: brandBlue).copyWith(
-    primary: brandBlue,
-    secondary: brandGold,
-    onSecondary: brandNavy,
-  );
-  bool selected(Set<WidgetState> s) => s.contains(WidgetState.selected);
-  return ThemeData(
-    useMaterial3: true,
-    colorScheme: scheme,
-    extensions: const [PlayerRolePalette.classic],
-    appBarTheme: const AppBarTheme(
-      backgroundColor: brandNavy,
-      foregroundColor: Colors.white,
-      centerTitle: false,
-    ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: brandNavy,
-      indicatorColor: brandGold,
-      iconTheme: WidgetStateProperty.resolveWith(
-        (s) => IconThemeData(color: selected(s) ? brandNavy : Colors.white70),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: scheme.primaryContainer,
+        foregroundColor: scheme.onPrimaryContainer,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        shape: const StadiumBorder(),
       ),
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (s) => TextStyle(
-          fontSize: 12,
-          fontWeight: selected(s) ? FontWeight.w600 : FontWeight.normal,
-          color: selected(s) ? brandGold : Colors.white70,
-        ),
-      ),
-    ),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: brandGold,
-      foregroundColor: brandNavy,
     ),
   );
 }

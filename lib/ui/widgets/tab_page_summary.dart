@@ -12,7 +12,7 @@ class TabPageSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     if (badge == null && subtitle == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    final color = StatColors.of(context).us;
+    final colors = StatColors.of(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -33,14 +33,13 @@ class TabPageSummary extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
-              color: color.withAlpha(20),
+              color: colors.usContainer,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: color.withAlpha(60)),
             ),
             child: Text(
               badge!,
               style: theme.textTheme.labelSmall?.copyWith(
-                color: color,
+                color: colors.onUsContainer,
                 fontWeight: FontWeight.w700,
               ),
             ),

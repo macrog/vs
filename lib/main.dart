@@ -221,7 +221,7 @@ class _BootAppState extends State<BootApp> with WidgetsBindingObserver {
 
 Widget _app({
   Key? key,
-  AppThemeKind theme = AppThemeKind.classic,
+  AppThemeKind theme = AppThemeKind.light,
   required Widget home,
 }) => MaterialApp(
   key: key,
