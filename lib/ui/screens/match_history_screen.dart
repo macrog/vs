@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/tab_page_summary.dart';
 import 'live_match_screen.dart';
 import 'match_summary_screen.dart';
+import 'setup_screen.dart';
 
 enum _ResultFilter { all, wins, losses }
 
@@ -101,14 +102,14 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
     final countLabel = '${completedMatches.length} ${S.playedCount}';
 
     return Scaffold(
-      backgroundColor: scheme.surfaceContainerLowest,
+      backgroundColor: scheme.surface,
       body: SafeArea(
         bottom: false,
         child: CustomScrollView(
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -132,12 +133,12 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                             ],
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
+                                horizontal: 16,
+                                vertical: 12,
                               ),
                               decoration: BoxDecoration(
-                                color: scheme.surface,
-                                borderRadius: BorderRadius.circular(24),
+                                color: scheme.surfaceContainerLowest,
+                                borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
                                   color: scheme.outlineVariant,
                                 ),
@@ -175,7 +176,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHighest,
+                            color: scheme.surfaceContainerLow,
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(color: scheme.outlineVariant),
                           ),
@@ -230,9 +231,25 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                           prefixIcon: const Icon(Icons.search),
                           isDense: true,
                           filled: true,
-                          fillColor: scheme.surface,
+                          fillColor: scheme.surfaceContainerLowest,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(
+                              color: scheme.outlineVariant,
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(
+                              color: scheme.outlineVariant,
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(
+                              color: scheme.primary,
+                              width: 2,
+                            ),
                           ),
                         ),
                       ),
@@ -241,7 +258,42 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                     TabPageSummary(
                       subtitle:
                           selectedCategory?.name ?? S.matchHistorySubtitle,
-                      badge: countLabel,
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: StatColors.of(context).usContainer,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 5,
+                            ),
+                            child: Text(
+                              countLabel,
+                              style: text.labelSmall?.copyWith(
+                                color: StatColors.of(context).onUsContainer,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        FilledButton.icon(
+                          onPressed: store.club.teams.isEmpty
+                              ? null
+                              : () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => const SetupScreen(),
+                                  ),
+                                ),
+                          icon: const Icon(Icons.add),
+                          label: Text(S.newMatch),
+                        ),
+                      ],
                     ),
                     if (completedMatches.isNotEmpty) ...[
                       const SizedBox(height: 16),
@@ -361,24 +413,27 @@ class _CurrentFormCard extends StatelessWidget {
     final text = theme.textTheme;
     return Card(
       margin: EdgeInsets.zero,
-      elevation: 1,
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
         side: BorderSide(color: theme.colorScheme.outlineVariant),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Row(
           children: [
             Container(
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: colors.us.withAlpha(18),
+                color: colors.usContainer,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: colors.us.withAlpha(50)),
               ),
-              child: Icon(Icons.sports_volleyball, color: colors.us, size: 20),
+              child: Icon(
+                Icons.sports_volleyball,
+                color: colors.onUsContainer,
+                size: 20,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -462,25 +517,34 @@ class _FormResultBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = StatColors.of(context);
-    final color = colors.side(winner);
+    final theme = Theme.of(context);
     final label = switch (winner) {
       Side.us => 'W',
       Side.them => 'L',
       null => '–',
+    };
+    final background = switch (winner) {
+      Side.us => colors.usContainer,
+      Side.them => colors.themContainer,
+      null => theme.colorScheme.surfaceContainerLow,
+    };
+    final foreground = switch (winner) {
+      Side.us => colors.onUsContainer,
+      Side.them => colors.onThemContainer,
+      null => theme.colorScheme.onSurfaceVariant,
     };
     return Container(
       width: 22,
       height: 22,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: color.withAlpha(20),
+        color: background,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withAlpha(60)),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: color,
+          color: foreground,
           fontSize: 10,
           fontWeight: FontWeight.w800,
         ),
@@ -506,7 +570,6 @@ class _MatchCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final text = theme.textTheme;
-    final colors = StatColors.of(context);
     final winner = matchWinner(match);
     final homeSide = match.isHome ? Side.us : Side.them;
     final awaySide = homeSide.other;
@@ -532,19 +595,12 @@ class _MatchCard extends StatelessWidget {
     ].join(' · ');
     final homeWon = winner == homeSide;
     final awayWon = winner == awaySide;
-    final statusColor = !match.isCompleted
-        ? colors.inProgress
-        : winner == Side.us
-        ? colors.us
-        : winner == Side.them
-        ? colors.them
-        : colors.neutral;
     final statusLabel = !match.isCompleted
         ? S.inProgress
         : winner == Side.us
-        ? S.matchWon
+        ? 'W'
         : winner == Side.them
-        ? S.matchLost
+        ? 'L'
         : S.matchCompleted;
     final playedSets = homeSets.home + homeSets.away;
     final statusNote = !match.isCompleted
@@ -573,21 +629,21 @@ class _MatchCard extends StatelessWidget {
 
     return Card(
       margin: EdgeInsets.zero,
-      elevation: 1,
+      elevation: 0,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         side: BorderSide(color: scheme.outlineVariant),
       ),
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           child: Column(
             children: [
               Row(
                 children: [
-                  _StatusBadge(label: statusLabel, color: statusColor),
+                  _StatusBadge(label: statusLabel),
                   const SizedBox(width: 8),
                   Text(
                     match.isHome ? S.home : S.away,
@@ -632,13 +688,13 @@ class _MatchCard extends StatelessWidget {
                         name: homeName,
                         secondary: homeSecondary,
                         isWinner: homeWon,
+                        isOwnTeam: match.isHome,
                       ),
                     ),
                     _MatchScore(
                       homeSets: homeSets.home,
                       awaySets: homeSets.away,
-                      homeWinner: homeWon,
-                      awayWinner: awayWon,
+                      winner: winner,
                       note: statusNote,
                       inProgress: !match.isCompleted,
                     ),
@@ -648,6 +704,7 @@ class _MatchCard extends StatelessWidget {
                         name: awayName,
                         secondary: awaySecondary,
                         isWinner: awayWon,
+                        isOwnTeam: !match.isHome,
                         trailing: true,
                       ),
                     ),
@@ -698,8 +755,6 @@ class _MatchCard extends StatelessWidget {
                               results[index].score.them,
                             )
                             .away,
-                        homeWon: results[index].winner == homeSide,
-                        awayWon: results[index].winner == awaySide,
                         isTieBreak:
                             match.maxSets > 1 &&
                             results[index].set.number == match.maxSets,
@@ -717,40 +772,37 @@ class _MatchCard extends StatelessWidget {
 }
 
 class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.label, required this.color});
+  const _StatusBadge({required this.label});
 
   final String label;
-  final Color color;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-    decoration: BoxDecoration(
-      color: color.withAlpha(20),
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: color.withAlpha(60)),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 6,
-          height: 6,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final colors = StatColors.of(context);
+    final (background, foreground) = switch (label) {
+      'W' => (colors.usContainer, colors.onUsContainer),
+      'L' => (colors.themContainer, colors.onThemContainer),
+      _ when label == S.inProgress => (colors.inProgress, colors.onInProgress),
+      _ => (scheme.surfaceContainerLow, scheme.onSurfaceVariant),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Text(
+        label == 'W' || label == 'L' ? label : label.toUpperCase(),
+        style: TextStyle(
+          color: foreground,
+          fontSize: 9,
+          letterSpacing: 0.6,
+          fontWeight: FontWeight.w800,
         ),
-        const SizedBox(width: 5),
-        Text(
-          label.toUpperCase(),
-          style: TextStyle(
-            color: color,
-            fontSize: 9,
-            letterSpacing: 0.6,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _MatchTeam extends StatelessWidget {
@@ -758,12 +810,14 @@ class _MatchTeam extends StatelessWidget {
     required this.name,
     required this.secondary,
     required this.isWinner,
+    required this.isOwnTeam,
     this.trailing = false,
   });
 
   final String name;
   final String secondary;
   final bool isWinner;
+  final bool isOwnTeam;
   final bool trailing;
 
   @override
@@ -771,24 +825,26 @@ class _MatchTeam extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final colors = StatColors.of(context);
-    final accent = isWinner ? colors.us : scheme.onSurfaceVariant;
+    final outcomeColor = isOwnTeam ? colors.us : colors.them;
+    final outcomeContainer = isOwnTeam
+        ? colors.usContainer
+        : colors.themContainer;
+    final onOutcomeContainer = isOwnTeam
+        ? colors.onUsContainer
+        : colors.onThemContainer;
+    final accent = isWinner ? outcomeColor : scheme.onSurfaceVariant;
     final badge = Container(
       width: 38,
       height: 38,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: isWinner
-            ? colors.us.withAlpha(24)
-            : scheme.surfaceContainerHighest,
+        color: isWinner ? outcomeContainer : scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isWinner ? colors.us.withAlpha(70) : scheme.outlineVariant,
-        ),
       ),
       child: Text(
         _abbreviation(name),
         style: TextStyle(
-          color: isWinner ? colors.us : scheme.onSurfaceVariant,
+          color: isWinner ? onOutcomeContainer : scheme.onSurfaceVariant,
           fontSize: 11,
           fontWeight: FontWeight.w900,
           letterSpacing: 0.4,
@@ -839,16 +895,14 @@ class _MatchScore extends StatelessWidget {
   const _MatchScore({
     required this.homeSets,
     required this.awaySets,
-    required this.homeWinner,
-    required this.awayWinner,
+    required this.winner,
     required this.note,
     required this.inProgress,
   });
 
   final int homeSets;
   final int awaySets;
-  final bool homeWinner;
-  final bool awayWinner;
+  final Side? winner;
   final String note;
   final bool inProgress;
 
@@ -856,6 +910,12 @@ class _MatchScore extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = StatColors.of(context);
+    final scheme = theme.colorScheme;
+    final scoreColor = winner == Side.us
+        ? colors.us
+        : winner == Side.them
+        ? colors.them
+        : scheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 7),
       child: Column(
@@ -867,9 +927,7 @@ class _MatchScore extends StatelessWidget {
                 TextSpan(
                   text: '$homeSets',
                   style: TextStyle(
-                    color: homeWinner
-                        ? colors.us
-                        : theme.colorScheme.onSurfaceVariant,
+                    color: scoreColor,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
@@ -877,9 +935,7 @@ class _MatchScore extends StatelessWidget {
                 TextSpan(
                   text: '$awaySets',
                   style: TextStyle(
-                    color: awayWinner
-                        ? colors.us
-                        : theme.colorScheme.onSurfaceVariant,
+                    color: scoreColor,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
@@ -897,8 +953,8 @@ class _MatchScore extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
             decoration: BoxDecoration(
               color: inProgress
-                  ? colors.inProgress.withAlpha(35)
-                  : theme.colorScheme.surfaceContainerHighest,
+                  ? colors.inProgress
+                  : scheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Text(
@@ -908,7 +964,7 @@ class _MatchScore extends StatelessWidget {
               style: theme.textTheme.labelSmall?.copyWith(
                 color: inProgress
                     ? colors.onInProgress
-                    : theme.colorScheme.onSurfaceVariant,
+                    : scheme.onSurfaceVariant,
                 fontSize: 8,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.4,
@@ -926,16 +982,12 @@ class _SetScoreCard extends StatelessWidget {
     required this.result,
     required this.homeScore,
     required this.awayScore,
-    required this.homeWon,
-    required this.awayWon,
     required this.isTieBreak,
   });
 
   final SetResult result;
   final int homeScore;
   final int awayScore;
-  final bool homeWon;
-  final bool awayWon;
   final bool isTieBreak;
 
   @override
@@ -943,19 +995,16 @@ class _SetScoreCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = StatColors.of(context);
     final scheme = theme.colorScheme;
-    final accent = homeWon || awayWon ? colors.us : scheme.onSurfaceVariant;
+    final outcomeColor = result.winner == Side.us
+        ? colors.us
+        : result.winner == Side.them
+        ? colors.them
+        : scheme.onSurfaceVariant;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
       decoration: BoxDecoration(
-        color: (homeWon || awayWon)
-            ? accent.withAlpha(16)
-            : scheme.surfaceContainerLowest,
+        color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: (homeWon || awayWon)
-              ? accent.withAlpha(55)
-              : scheme.outlineVariant,
-        ),
       ),
       child: Column(
         children: [
@@ -964,7 +1013,7 @@ class _SetScoreCard extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelSmall?.copyWith(
-              color: accent,
+              color: scheme.onSurfaceVariant,
               fontSize: 8,
               fontWeight: FontWeight.w800,
             ),
@@ -972,27 +1021,12 @@ class _SetScoreCard extends StatelessWidget {
           const SizedBox(height: 3),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: '$homeScore',
-                    style: TextStyle(
-                      color: homeWon ? colors.us : scheme.onSurfaceVariant,
-                      fontWeight: homeWon ? FontWeight.w900 : FontWeight.w600,
-                    ),
-                  ),
-                  const TextSpan(text: '–'),
-                  TextSpan(
-                    text: '$awayScore',
-                    style: TextStyle(
-                      color: awayWon ? colors.us : scheme.onSurfaceVariant,
-                      fontWeight: awayWon ? FontWeight.w900 : FontWeight.w600,
-                    ),
-                  ),
-                ],
+            child: Text(
+              '$homeScore–$awayScore',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: outcomeColor,
+                fontWeight: FontWeight.w700,
               ),
-              style: theme.textTheme.labelMedium,
             ),
           ),
         ],

@@ -168,7 +168,9 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final selected = store.languageSetting;
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
+      backgroundColor: scheme.surface,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -255,17 +257,29 @@ class SettingsScreen extends StatelessWidget {
                     null,
                     ...AppLanguage.values,
                   ])
-                    ListTile(
-                      title: Text(
-                        option == null
-                            ? '${S.deviceLanguageLabel} (${S.languageName(deviceLanguage())})'
-                            : S.languageName(option),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: ListTile(
+                        leading: const Icon(Icons.language_outlined),
+                        title: Text(
+                          option == null
+                              ? '${S.deviceLanguageLabel} (${S.languageName(deviceLanguage())})'
+                              : S.languageName(option),
+                        ),
+                        trailing: option == selected
+                            ? Icon(
+                                Icons.check_circle_outline,
+                                color: scheme.onSecondaryContainer,
+                              )
+                            : null,
+                        selected: option == selected,
+                        selectedColor: scheme.onSecondaryContainer,
+                        selectedTileColor: scheme.secondaryContainer,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        onTap: () => store.setLanguage(option),
                       ),
-                      trailing: option == selected
-                          ? const Icon(Icons.check)
-                          : null,
-                      selected: option == selected,
-                      onTap: () => store.setLanguage(option),
                     ),
                 ],
               ),
@@ -276,13 +290,29 @@ class SettingsScreen extends StatelessWidget {
               child: Column(
                 children: [
                   for (final option in AppThemeKind.values)
-                    ListTile(
-                      title: Text(S.themeName(option)),
-                      trailing: option == store.theme
-                          ? const Icon(Icons.check)
-                          : null,
-                      selected: option == store.theme,
-                      onTap: () => store.setTheme(option),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: ListTile(
+                        leading: Icon(
+                          option == AppThemeKind.dark
+                              ? Icons.dark_mode_outlined
+                              : Icons.light_mode_outlined,
+                        ),
+                        title: Text(S.themeName(option)),
+                        trailing: option == store.theme
+                            ? Icon(
+                                Icons.check_circle_outline,
+                                color: scheme.onSecondaryContainer,
+                              )
+                            : null,
+                        selected: option == store.theme,
+                        selectedColor: scheme.onSecondaryContainer,
+                        selectedTileColor: scheme.secondaryContainer,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        onTap: () => store.setTheme(option),
+                      ),
                     ),
                 ],
               ),

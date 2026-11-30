@@ -570,6 +570,9 @@ void main() {
 
     expect(find.text(S.navMatches), findsNothing);
     final card = find.byKey(ValueKey('match-card-${match.id}'));
+    expect(find.text('1 ${S.playedCount}'), findsOneWidget);
+    expect(find.text(S.newMatch), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text('W')), findsOneWidget);
     for (final name in [
       'A very long home team name',
       'An equally long opponent name',
@@ -595,6 +598,16 @@ void main() {
       tester.getTopLeft(find.text('An equally long opponent name')).dx,
       lessThan(tester.getTopLeft(find.text('A very long home team name')).dx),
     );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(AppThemeKind.dark),
+        home: StoreScope(store: store, child: const MatchHistoryScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('match-card-${match.id}')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('players can select a role shown under their default position', (
@@ -614,7 +627,8 @@ void main() {
       ),
     );
     expect(find.text(S.navPlayers), findsNothing);
-    await tester.tap(find.byType(FloatingActionButton));
+    expect(find.text('0 ${S.navPlayers}'), findsOneWidget);
+    await tester.tap(find.text(S.addPlayer));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), 'Jordan');
     await tester.enterText(find.byType(TextFormField).at(1), '12');
@@ -634,6 +648,10 @@ void main() {
     expect(find.text(S.noCategory), findsOneWidget);
     expect(find.text('P2 · ${S.defaultPositionTag}'), findsOneWidget);
     expect(find.text(S.playerRoleName(PlayerRole.libero)), findsOneWidget);
+    expect(find.text(S.perfectPct), findsOneWidget);
+    expect(find.text(S.receptions), findsOneWidget);
+    expect(find.text(S.receptionErrors), findsOneWidget);
+    expect(find.text('0 ${S.navMatches}'), findsOneWidget);
 
     store.addPlayer(name: 'Alex', number: 5);
     await tester.pumpAndSettle();
@@ -1227,6 +1245,43 @@ void main() {
     expect(voice.value, isFalse);
     expect(voice.onChanged, isNull);
     expect(find.text('Allow online voice recognition'), findsNothing);
+  });
+
+  testWidgets('settings highlights the selected theme in both appearances', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(360, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.load();
+    store.setLanguage(AppLanguage.en);
+
+    for (final kind in AppThemeKind.values) {
+      store.setTheme(kind);
+      final theme = buildTheme(kind);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: StoreScope(store: store, child: const SettingsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final selectedThemeTile = tester.widget<ListTile>(
+        find.ancestor(
+          of: find.text(S.themeName(kind)),
+          matching: find.byType(ListTile),
+        ),
+      );
+      expect(selectedThemeTile.selected, isTrue);
+      expect(
+        selectedThemeTile.selectedTileColor,
+        theme.colorScheme.secondaryContainer,
+      );
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('settings lists the configured Premium benefits', (tester) async {
