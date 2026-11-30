@@ -15,22 +15,44 @@ class CourtDiagram extends StatelessWidget {
     this.onLongPressPosition,
   });
 
-  /// Player IDs at positions 1..N (index 0 = position 1).
+  /// Player IDs in rotation order (index 0 = the server's position).
   final List<String?> lineup;
   final Club club;
 
   /// Marks position 1 as the current server.
   final bool serverMarker;
+
+  /// Callbacks receive the 1-based index in [lineup], not the court zone.
   final ValueChanged<int>? onTapPosition;
   final ValueChanged<int>? onLongPressPosition;
 
-  /// Front and back rows, left to right. Positions are numbered
-  /// counter-clockwise from back right, e.g. 6 players: [4,3,2] / [5,6,1].
+  /// Court zones used by each lineup slot, in rotation order.
+  static List<int> zonesFor(int n) => switch (n) {
+    2 => [1, 5],
+    3 => [1, 3, 5],
+    4 => [1, 3, 5, 6],
+    5 => [1, 2, 3, 4, 5],
+    _ => [for (var zone = 1; zone <= n; zone++) zone],
+  };
+
+  /// Returns the 1-based lineup slot assigned to [zone], if it is in use.
+  static int? slotForZone(int n, int zone) {
+    final slot = zonesFor(n).indexOf(zone);
+    return slot < 0 ? null : slot + 1;
+  }
+
+  /// Front and back court zones, left to right (back right is zone 1).
   static List<List<int>> rowsFor(int n) {
-    final front = n ~/ 2;
+    final zones = zonesFor(n).toSet();
     return [
-      [for (var p = front + 1; p >= 2; p--) p],
-      [for (var p = front + 2; p <= n; p++) p, 1],
+      [
+        for (final zone in [4, 3, 2])
+          if (zones.contains(zone)) zone,
+      ],
+      [
+        for (final zone in [5, 6, 1])
+          if (zones.contains(zone)) zone,
+      ],
     ];
   }
 
@@ -55,6 +77,7 @@ class CourtDiagram extends StatelessWidget {
             final diameter = (w / 7).clamp(44.0, 68.0);
 
             List<Widget> place(List<int> row, double centerY) {
+              if (row.isEmpty) return const [];
               final slot = w / row.length;
               final width = slot.clamp(0.0, 120.0);
               final height = diameter + 24;
@@ -104,9 +127,10 @@ class CourtDiagram extends StatelessWidget {
   Widget _player(BuildContext context, int pos, double d) {
     final text = Theme.of(context).textTheme;
     final colors = StatColors.of(context);
-    final id = lineup[pos - 1];
+    final slot = slotForZone(lineup.length, pos)!;
+    final id = lineup[slot - 1];
     final player = id == null ? null : club.playerById(id);
-    final isServer = serverMarker && pos == 1;
+    final isServer = serverMarker && slot == 1;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -124,9 +148,9 @@ class CourtDiagram extends StatelessWidget {
               ),
               child: InkWell(
                 customBorder: const CircleBorder(),
-                onTap: onTapPosition == null ? null : () => onTapPosition!(pos),
+                onTap: onTapPosition == null ? null : () => onTapPosition!(slot),
                 onLongPress:
-                    onLongPressPosition == null ? null : () => onLongPressPosition!(pos),
+                    onLongPressPosition == null ? null : () => onLongPressPosition!(slot),
                 child: SizedBox.square(
                   dimension: d,
                   child: Column(

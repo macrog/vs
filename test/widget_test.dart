@@ -413,6 +413,98 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('player details stay within the selected team', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.load();
+    store.setLanguage(AppLanguage.en);
+    final firstTeam = store.addTeam(name: 'Alevin');
+    final secondTeam = store.addTeam(name: 'Infantil');
+    final players = [
+      for (var number = 1; number <= 6; number++)
+        store.addPlayer(name: 'Player $number', number: number),
+    ];
+    for (final player in players) {
+      store.setTeamPlayer(firstTeam, player, member: true);
+      store.setTeamPlayer(secondTeam, player, member: true);
+    }
+
+    for (final team in [firstTeam, secondTeam]) {
+      final match = store.startMatch(
+        team: team,
+        opponent: 'Rivals',
+        settings: const MatchSettings(setsToWin: 1, pointsPerSet: 1),
+        lineup: [for (final player in players) player.id],
+        firstServer: Side.them,
+      );
+      store.recordPoint(
+        match,
+        PointType.attackKill,
+        playerIds: [players.first.id],
+      );
+      store.endSet(match);
+      store.finishMatch(match);
+    }
+
+    await tester.pumpWidget(
+      StoreScope(
+        store: store,
+        child: const MaterialApp(home: DashboardScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButton<String?>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alevin').last);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Player 1'),
+      300,
+      scrollable: _listOf(DashboardScreen),
+    );
+    await tester.tap(find.text('Player 1'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PlayerSkillsRadar), findsOneWidget);
+    final playerStatsList = find
+        .descendant(
+          of: find.byType(PlayerStatsScreen),
+          matching: find.byType(ListView),
+        )
+        .last;
+    await tester.scrollUntilVisible(
+      find.text(S.playerProgress),
+      200,
+      scrollable: find
+          .descendant(of: playerStatsList, matching: find.byType(Scrollable))
+          .first,
+    );
+    expect(find.text(S.playerProgress), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text(S.matchesPlayed),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(PlayerStatsScreen),
+            matching: find.byType(Scrollable),
+          )
+          .last,
+    );
+    final metricsTable = tester.widget<Table>(
+      find
+          .ancestor(
+            of: find.text(S.matchesPlayed),
+            matching: find.byType(Table),
+          )
+          .first,
+    );
+    final matchesPlayedRow = metricsTable.children.firstWhere((row) {
+      final label = (row.children.first as Padding).child as Text;
+      return label.data == S.matchesPlayed;
+    });
+    expect(((matchesPlayedRow.children[1] as Padding).child as Text).data, '1');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('teams screen matches each app theme', (tester) async {
     tester.view
       ..physicalSize = const Size(360, 800)

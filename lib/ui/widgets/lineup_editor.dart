@@ -22,6 +22,7 @@ class LineupEditor extends StatelessWidget {
 
   Future<void> _pick(BuildContext context, int pos) async {
     final current = lineup[pos - 1];
+    final zone = CourtDiagram.zonesFor(lineup.length)[pos - 1];
     final result = await showModalBottomSheet<({String? id})>(
       context: context,
       showDragHandle: true,
@@ -32,15 +33,25 @@ class LineupEditor extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(S.assignTo(S.positionName(pos, lineup.length)),
-                  style: Theme.of(ctx).textTheme.titleMedium),
+              child: Text(
+                S.assignTo(S.positionName(zone)),
+                style: Theme.of(ctx).textTheme.titleMedium,
+              ),
             ),
             for (final p in candidates)
               ListTile(
                 leading: CircleAvatar(child: Text('${p.number}')),
                 title: Text(p.name),
                 subtitle: lineup.contains(p.id) && p.id != current
-                    ? Text(S.currentlyAt(S.positionShort(lineup.indexOf(p.id) + 1)))
+                    ? Text(
+                        S.currentlyAt(
+                          S.positionShort(
+                            CourtDiagram.zonesFor(lineup.length)[lineup.indexOf(
+                              p.id,
+                            )],
+                          ),
+                        ),
+                      )
                     : null,
                 selected: p.id == current,
                 onTap: () => Navigator.pop(ctx, (id: p.id)),

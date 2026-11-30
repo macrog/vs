@@ -197,7 +197,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     PlayerStatsScreen(
                       playerId: p.id,
                       playerIds: [for (final player in players) player.id],
-                      statsMatchIds: selected == null ? null : [selected.id],
+                      statsMatchIds: selected != null
+                          ? [selected.id]
+                          : team == null
+                          ? null
+                          : [
+                              for (final match in scope)
+                                if (match.isCompleted) match.id,
+                            ],
+                      showCharts: team != null && selected == null,
                       comparisonMatchIds: [
                         for (final match in scope)
                           if (match.isCompleted) match.id,
