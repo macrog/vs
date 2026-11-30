@@ -180,7 +180,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('dashboard renders with all three app themes', (tester) async {
+  testWidgets('dashboard renders with both app themes', (tester) async {
     tester.view
       ..physicalSize = const Size(360, 2400)
       ..devicePixelRatio = 1;

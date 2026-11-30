@@ -1,4 +1,4 @@
-enum AppThemeKind { classic, soft, highContrast }
+enum AppThemeKind { light, dark }
 
 enum PlayerRole {
   setter,

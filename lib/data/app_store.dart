@@ -54,7 +54,7 @@ class AppStore extends ChangeNotifier {
 
   int? _categoriesYear;
 
-  AppThemeKind _theme = AppThemeKind.classic;
+  AppThemeKind _theme = AppThemeKind.light;
 
   AppThemeKind get theme => _theme;
 
@@ -335,7 +335,7 @@ class AppStore extends ChangeNotifier {
         AppThemeKind.values
             .where((theme) => theme.name == settings[SettingKeys.theme])
             .firstOrNull ??
-        AppThemeKind.classic;
+        AppThemeKind.light;
     _onlineVoice = settings[SettingKeys.onlineVoice] as bool? ?? false;
     _voiceEnabled = settings[SettingKeys.voiceEnabled] as bool? ?? true;
     _categoriesYear = settings[SettingKeys.categoriesYear] as int?;
@@ -410,7 +410,7 @@ class AppStore extends ChangeNotifier {
               AppThemeKind.values
                   .where((t) => t.name == s[SettingKeys.theme])
                   .firstOrNull ??
-              AppThemeKind.classic
+              AppThemeKind.light
           .._onlineVoice = s[SettingKeys.onlineVoice] as bool? ?? false
           .._voiceEnabled = s[SettingKeys.voiceEnabled] as bool? ?? true
           .._categoriesYear = s[SettingKeys.categoriesYear] as int?;

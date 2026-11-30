@@ -208,9 +208,8 @@ class S {
   };
   static String get theme => _t('Theme', 'Tema');
   static String themeName(AppThemeKind t) => switch (t) {
-    AppThemeKind.classic => _t('Classic', 'Clásico'),
-    AppThemeKind.soft => _t('Soft', 'Suave'),
-    AppThemeKind.highContrast => _t('High contrast', 'Alto contraste'),
+    AppThemeKind.light => _t('Light', 'Claro'),
+    AppThemeKind.dark => _t('Dark', 'Oscuro'),
   };
   static String get categories => _t('Age categories', 'Categorías por edad');
   static String get guide => _t('Quick guide', 'Guía de uso');

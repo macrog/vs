@@ -1,4 +1,4 @@
-import 'package:flutter/painting.dart' show Color;
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:volleyball_stats/data/app_store.dart';
@@ -876,24 +876,26 @@ void main() {
     },
   );
 
-  test(
-    'high contrast theme: side and rating colours reach 7:1 against white',
-    () {
-      final colors = buildTheme(AppThemeKind.highContrast)
-          .extension<StatColors>()!;
-      double contrast(Color c) => 1.05 / (c.computeLuminance() + 0.05);
-      for (final c in [
-        colors.us,
-        colors.them,
-        colors.neutral,
-        colors.attack,
-        ...colors.ratings,
-      ]) {
-        expect(contrast(c), greaterThanOrEqualTo(7), reason: c.toString());
-      }
-      expect(buildTheme().extension<StatColors>(), isNull);
-    },
-  );
+  test('light and dark themes use the CourtPulse palette', () {
+    final light = buildTheme(AppThemeKind.light);
+    final dark = buildTheme(AppThemeKind.dark);
+    expect(AppThemeKind.values, [AppThemeKind.light, AppThemeKind.dark]);
+    expect(light.colorScheme.surface, const Color(0xFFF5F6FA));
+    expect(light.colorScheme.surfaceContainerLowest, const Color(0xFFFFFFFF));
+    expect(light.colorScheme.primary, const Color(0xFF0037B0));
+    expect(light.colorScheme.primaryContainer, const Color(0xFF1D4ED8));
+    expect(light.colorScheme.secondary, const Color(0xFFF59E0B));
+    expect(light.colorScheme.error, const Color(0xFFBA1A1A));
+    expect(dark.colorScheme.brightness, Brightness.dark);
+    expect(dark.colorScheme.surface, const Color(0xFF0B0F19));
+    expect(dark.colorScheme.surfaceContainerLowest, const Color(0xFF131926));
+    expect(dark.colorScheme.primary, const Color(0xFFB7C4FF));
+    expect(dark.colorScheme.primaryContainer, const Color(0xFF2563EB));
+    expect(dark.colorScheme.secondaryContainer, const Color(0xFF004C6E));
+    expect(dark.colorScheme.error, const Color(0xFFFF897D));
+    expect(light.extension<StatColors>()!.usContainer, const Color(0xFFDCFCE7));
+    expect(dark.extension<StatColors>()!.usContainer, const Color(0xFF14532D));
+  });
 
   test('set duration is shown rounded to whole minutes', () {
     expect(fmtMinutes(const Duration(minutes: 25, seconds: 40)), '26 min');
