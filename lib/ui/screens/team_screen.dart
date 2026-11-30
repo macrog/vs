@@ -144,6 +144,20 @@ class _PlayersScreenState extends State<PlayersScreen> {
         if (match.isCompleted && match.participantIds().any(playerIds.contains))
           match.id,
     ];
+    final hasStatsScope = _teamFilter != null || _categoryFilter != null;
+    final statsMatchIds = hasStatsScope
+        ? [
+            for (final match in store.matches)
+              if (match.isCompleted &&
+                  (_teamFilter != null
+                      ? match.teamId == _teamFilter
+                      : club.teamById(match.teamId)?.categoryId ==
+                            (_categoryFilter == _uncategorized
+                                ? null
+                                : _categoryFilter)))
+                match.id,
+          ]
+        : null;
     final year = store.categoriesYear;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -349,9 +363,13 @@ class _PlayersScreenState extends State<PlayersScreen> {
                     builder: (_) => PlayerStatsScreen(
                       playerId: player.id,
                       playerIds: [
-                        for (final rosterPlayer in allPlayers) rosterPlayer.id,
+                        for (final rosterPlayer
+                            in hasStatsScope ? players : allPlayers)
+                          rosterPlayer.id,
                       ],
-                      comparisonMatchIds: comparisonMatchIds,
+                      statsMatchIds: statsMatchIds,
+                      showCharts: hasStatsScope,
+                      comparisonMatchIds: statsMatchIds ?? comparisonMatchIds,
                     ),
                   ),
                 ),

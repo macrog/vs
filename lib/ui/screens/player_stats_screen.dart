@@ -18,12 +18,14 @@ class PlayerStatsScreen extends StatefulWidget {
     this.playerIds = const [],
     this.statsMatchIds,
     this.comparisonMatchIds,
+    this.showCharts = false,
   });
 
   final String playerId;
   final List<String> playerIds;
   final List<String>? statsMatchIds;
   final List<String>? comparisonMatchIds;
+  final bool showCharts;
 
   @override
   State<PlayerStatsScreen> createState() => _PlayerStatsScreenState();
@@ -89,6 +91,7 @@ class _PlayerStatsScreenState extends State<PlayerStatsScreen> {
         itemBuilder: (context, index) => _PlayerStatsPage(
           playerId: _playerIds[index],
           statsMatchIds: widget.statsMatchIds?.toSet(),
+          showCharts: widget.showCharts,
           comparisonReport: comparisonReport,
           comparisonPlayerIds: comparisonPlayerIds,
         ),
@@ -101,12 +104,14 @@ class _PlayerStatsPage extends StatelessWidget {
   const _PlayerStatsPage({
     required this.playerId,
     required this.statsMatchIds,
+    required this.showCharts,
     required this.comparisonReport,
     required this.comparisonPlayerIds,
   });
 
   final String playerId;
   final Set<String>? statsMatchIds;
+  final bool showCharts;
   final StatsReport comparisonReport;
   final Set<String> comparisonPlayerIds;
 
@@ -116,7 +121,7 @@ class _PlayerStatsPage extends StatelessWidget {
     final player = store.club.playerById(playerId);
     if (player == null) return Center(child: Text(S.notFound));
     final text = Theme.of(context).textTheme;
-    final showCareerCharts = statsMatchIds == null;
+    final shouldShowCharts = statsMatchIds == null || showCharts;
     final matchIds = statsMatchIds;
     final completed = store.matches
         .where(
@@ -129,7 +134,10 @@ class _PlayerStatsPage extends StatelessWidget {
     final progressMatches =
         store.matches
             .where(
-              (m) => m.isCompleted && m.participantIds().contains(playerId),
+              (m) =>
+                  m.isCompleted &&
+                  m.participantIds().contains(playerId) &&
+                  (matchIds == null || matchIds.contains(m.id)),
             )
             .toList()
           ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
@@ -207,7 +215,7 @@ class _PlayerStatsPage extends StatelessWidget {
           ),
           const SizedBox(height: 8),
         ],
-        if (showCareerCharts) ...[
+        if (shouldShowCharts) ...[
           SectionTitle(S.skillComparison),
           PlayerSkillsRadar(
             skills: skills,
@@ -359,7 +367,7 @@ class _PlayerStatsPage extends StatelessWidget {
             ],
           ),
         ),
-        if (showCareerCharts) ...[
+        if (shouldShowCharts) ...[
           SectionTitle(S.playerProgress),
           if (store.premium)
             PlayerProgressChart(
