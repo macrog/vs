@@ -123,6 +123,95 @@ class StatsReport {
   PlayerStats _mut(String id) => _players.putIfAbsent(id, PlayerStats.new);
 }
 
+class RallyOutcomeStats {
+  int opportunities = 0;
+  int wins = 0;
+
+  double? get winPct => opportunities == 0 ? null : wins * 100 / opportunities;
+}
+
+class ReceptionOutcomeStats {
+  final List<int> attempts = List.filled(4, 0);
+  final List<int> wins = List.filled(4, 0);
+
+  double? winPct(int rating) =>
+      attempts[rating] == 0 ? null : wins[rating] * 100 / attempts[rating];
+}
+
+class RotationInsight {
+  RotationInsight({required this.rotation});
+
+  final int rotation;
+  final playersAtPositionOne = <String>{};
+  int wins = 0;
+  int losses = 0;
+
+  int get rallies => wins + losses;
+  double? get winPct => rallies == 0 ? null : wins * 100 / rallies;
+}
+
+class MatchInsights {
+  final RallyOutcomeStats sideOut = RallyOutcomeStats();
+  final RallyOutcomeStats breakPoint = RallyOutcomeStats();
+  final ReceptionOutcomeStats reception = ReceptionOutcomeStats();
+  final Map<int, RotationInsight> rotations = {};
+}
+
+/// Team outcomes from the rallies in a match, optionally limited to one set.
+MatchInsights computeMatchInsights(VolleyMatch match, {int? setNumber}) {
+  final insights = MatchInsights();
+  final pendingReceptions = <int>[];
+
+  for (final set in match.sets) {
+    if (setNumber != null && set.number != setNumber) continue;
+    var state = SetState.initial(set);
+    pendingReceptions.clear();
+
+    for (final event in match.eventsForSet(set.number)) {
+      if (event.receptionRating case final rating?) {
+        if (event.isRallyPoint) {
+          insights.reception.attempts[rating]++;
+          if (event.pointWinner == Side.us) {
+            insights.reception.wins[rating]++;
+          }
+        } else {
+          pendingReceptions.add(rating);
+        }
+      }
+
+      if (event.isRallyPoint) {
+        final receiving = event.servingBefore == Side.them;
+        final outcome = receiving ? insights.sideOut : insights.breakPoint;
+        outcome.opportunities++;
+        if (event.pointWinner == Side.us) outcome.wins++;
+
+        for (final rating in pendingReceptions) {
+          insights.reception.attempts[rating]++;
+          if (event.pointWinner == Side.us) {
+            insights.reception.wins[rating]++;
+          }
+        }
+        pendingReceptions.clear();
+
+        final rotation = state.rotationNumber;
+        final record = insights.rotations.putIfAbsent(
+          rotation,
+          () => RotationInsight(rotation: rotation),
+        );
+        record.playersAtPositionOne.add(state.rotation.first);
+        if (event.pointWinner == Side.us) {
+          record.wins++;
+        } else {
+          record.losses++;
+        }
+      }
+
+      state = state.apply(event);
+    }
+  }
+  return insights;
+}
+
 /// Stats for the given matches, or only for set [setNumber] when provided.
 StatsReport computeStats(Iterable<VolleyMatch> matches, {int? setNumber}) {
   final r = StatsReport();

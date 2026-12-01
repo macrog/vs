@@ -55,6 +55,32 @@ void main() {
     expect(store.canAddPlayerTo(team), isFalse);
   });
 
+  test(
+    'match insights pair receptions with their rally and count serve state',
+    () async {
+      final (store, match) = await newMatch(firstServer: Side.them);
+      final receiver = store.stateOf(match).rotation.first;
+      store.recordReception(match, receiver, 2);
+      store.recordPoint(match, PointType.unknownWon);
+      store.recordPoint(match, PointType.unknownWon);
+      store.recordPoint(match, PointType.unknownLost);
+      store.recordReception(match, store.stateOf(match).rotation.first, 1);
+      store.recordPoint(match, PointType.unknownLost);
+
+      final insights = computeMatchInsights(match);
+
+      expect(insights.sideOut.opportunities, 2);
+      expect(insights.sideOut.wins, 1);
+      expect(insights.breakPoint.opportunities, 2);
+      expect(insights.breakPoint.wins, 1);
+      expect(insights.reception.attempts, [0, 1, 1, 0]);
+      expect(insights.reception.wins, [0, 0, 1, 0]);
+      expect(insights.rotations[1]?.wins, 1);
+      expect(insights.rotations[2]?.wins, 1);
+      expect(insights.rotations[2]?.losses, 2);
+    },
+  );
+
   test('category from birth year; new season re-evaluates everyone', () async {
     final store = await AppStore.load();
     final p = store.addPlayer(name: 'Ana', number: 5, birthYear: 2015);

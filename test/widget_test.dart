@@ -9,6 +9,7 @@ import 'package:volleyball_stats/logic/stats.dart';
 import 'package:volleyball_stats/main.dart';
 import 'package:volleyball_stats/models/enums.dart';
 import 'package:volleyball_stats/models/match.dart';
+import 'package:volleyball_stats/models/team.dart';
 import 'package:volleyball_stats/ui/screens/dashboard_screen.dart';
 import 'package:volleyball_stats/ui/screens/guide_screen.dart';
 import 'package:volleyball_stats/ui/screens/live_match_screen.dart';
@@ -20,6 +21,7 @@ import 'package:volleyball_stats/ui/screens/team_screen.dart';
 import 'package:volleyball_stats/ui/screens/teams_screen.dart';
 import 'package:volleyball_stats/ui/store_scope.dart';
 import 'package:volleyball_stats/ui/theme.dart';
+import 'package:volleyball_stats/ui/widgets/match_insights.dart';
 import 'package:volleyball_stats/ui/widgets/player_skills_radar.dart';
 import 'package:volleyball_stats/ui/widgets/stats_widgets.dart';
 import 'package:volleyball_stats/voice/voice_button.dart';
@@ -29,6 +31,31 @@ Finder _listOf(Type screen) => find
     .first;
 
 void main() {
+  testWidgets('rotation heatmap fills the available width', (tester) async {
+    tester.view
+      ..physicalSize = const Size(400, 1000)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: MatchInsightsSection(
+              insights: MatchInsights(),
+              club: Club(),
+              rotationCount: 6,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.getSize(find.byType(Table)).width, 368);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('reception quality metrics are grouped in one card', (
     tester,
   ) async {

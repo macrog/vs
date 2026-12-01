@@ -733,6 +733,20 @@ class S {
         'Racha más larga: $us $usRun · $them $themRun',
       );
   static String get rotations => _t('Rotations', 'Rotaciones');
+  static String get matchInsights =>
+      _t('Match insights', 'Análisis del partido');
+  static String get sideOutRate =>
+      _t('Side-out rate · receiving serve', 'Eficacia al recibir el saque');
+  static String get breakPointRate =>
+      _t('Break-point rate · serving', 'Eficacia con saque propio');
+  static String get receptionToPoint =>
+      _t('Rally wins by reception rating', 'Puntos ganados según recepción');
+  static String get rotationHeatmap =>
+      _t('Rotation heatmap', 'Mapa de rotaciones');
+  static String get colWonLost => _t('Won · lost', 'Gan. · perd.');
+  static String get winRate => _t('Win rate', '% ganados');
+  static String ralliesWonOf(int won, int total) =>
+      _t('$won of $total rallies won', '$won de $total jugadas ganadas');
   static String get bestRotation => _t('Best rotation', 'Mejor rotación');
   static String get worstRotation => _t('Worst rotation', 'Peor rotación');
   static String atP1(String player) => _t('$player at P1', '$player en P1');
@@ -1396,6 +1410,10 @@ class S {
   static String get premiumProgress => _t(
     'Player progress charts: compare points, attack, serving and reception game by game.',
     'Gráficos de progreso: compara puntos, ataque, saque y recepción partido a partido.',
+  );
+  static String get premiumInsights => _t(
+    'Match insights: side-out and break-point rates, reception outcomes, and a rotation heatmap.',
+    'Análisis del partido: eficacia al recibir y sacar, resultados según la recepción y mapa de rotaciones.',
   );
   static String premiumTeams(int teams, int players) => _t(
     'Unlimited teams and players. The free version allows $teams teams and $players players per team.',

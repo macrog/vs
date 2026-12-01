@@ -9,6 +9,7 @@ import '../../models/match.dart';
 import '../store_scope.dart';
 import '../theme.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/match_insights.dart';
 import '../widgets/set_analysis.dart';
 import '../widgets/stats_widgets.dart';
 import 'event_history_screen.dart';
@@ -233,6 +234,12 @@ class _MatchSummaryScreenState extends State<MatchSummaryScreen> {
             (S.substitutions, '${report.team.substitutions}'),
           ]),
           FreePointsSections(report.team),
+          if (store.premium)
+            MatchInsightsSection(
+              insights: computeMatchInsights(m, setNumber: selectedSet),
+              club: club,
+              rotationCount: m.settings.playersOnCourt,
+            ),
           if (selectedSet == null && m.sets.length > 1) ...[
             SectionTitle(S.bySet),
             _BySetTable(match: m, onTap: (n) => setState(() => _set = n)),
