@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.5+6] - 2026-12-01
+
+### Added
+- payer positions, statistics correction, deploy to web (#10)
+- themes update, light and dark (#11)
+- premium stats, rotation heatmap, service breakdown (#12)
+
+### Changed
+- change brunch name for deployment
+- update build process
+
 ## [1.0.4+5] - 2026-11-24
 
 ### Added
