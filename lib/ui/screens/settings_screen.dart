@@ -408,6 +408,7 @@ class _PremiumCard extends StatelessWidget {
     final benefits = <({IconData icon, String label})>[
       if (voiceSupported) (icon: Icons.mic_none, label: S.premiumVoice),
       (icon: Icons.show_chart, label: S.premiumProgress),
+      (icon: Icons.insights_outlined, label: S.premiumInsights),
       (
         icon: Icons.groups_outlined,
         label: S.premiumTeams(AppStore.freeTeams, AppStore.freePlayersPerTeam),
