@@ -749,9 +749,13 @@ class AppStore extends ChangeNotifier {
     required MatchSettings settings,
     required List<String> lineup,
     required Side firstServer,
+    int firstServerPosition = 1,
     bool isHome = true,
   }) {
     _checkLineup(team, lineup, settings.playersOnCourt);
+    if (firstServerPosition < 1 || firstServerPosition > lineup.length) {
+      throw ArgumentError.value(firstServerPosition, 'firstServerPosition');
+    }
     final m = VolleyMatch(
       id: newId(),
       teamId: team.id,
@@ -765,6 +769,7 @@ class AppStore extends ChangeNotifier {
         number: 1,
         startingLineup: List.unmodifiable(lineup),
         firstServer: firstServer,
+        firstServerPosition: firstServerPosition,
         pointsToWin: m.pointsToWinForSet(1),
       ),
     );
@@ -946,6 +951,7 @@ class AppStore extends ChangeNotifier {
       receptionRating: receptionRating,
       rotation: before.rotation,
       servingBefore: before.serving,
+      serverPosition: before.serverPosition,
       scoreBefore: before.score,
       scoreAfter: after.score,
       timestamp: DateTime.now(),
@@ -1139,9 +1145,13 @@ class AppStore extends ChangeNotifier {
     VolleyMatch m, {
     required List<String> lineup,
     required Side firstServer,
+    int firstServerPosition = 1,
   }) {
     if (!canStartNextSet(m)) return;
     _checkLineup(teamOf(m), lineup, m.settings.playersOnCourt);
+    if (firstServerPosition < 1 || firstServerPosition > lineup.length) {
+      throw ArgumentError.value(firstServerPosition, 'firstServerPosition');
+    }
     if (lineup.any((id) => isPlayerDisqualified(m, id))) {
       throw ArgumentError('A disqualified player cannot play another set');
     }
@@ -1151,6 +1161,7 @@ class AppStore extends ChangeNotifier {
         number: n,
         startingLineup: List.unmodifiable(lineup),
         firstServer: firstServer,
+        firstServerPosition: firstServerPosition,
         pointsToWin: m.pointsToWinForSet(n),
       ),
     );

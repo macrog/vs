@@ -12,6 +12,8 @@ class SetState {
     required this.score,
     required this.serving,
     required this.rotation,
+    this.serverPosition = 1,
+    this.firstServePending = false,
     this.rotations = 0,
     this.substitutions = 0,
     this.rallyInProgress = false,
@@ -24,6 +26,9 @@ class SetState {
     score: const Score(0, 0),
     serving: set.firstServer,
     rotation: List.unmodifiable(set.startingLineup),
+    serverPosition: set.firstServerPosition,
+    firstServePending:
+        set.firstServer == Side.them && set.startingLineup.length != 6,
   );
 
   final Score score;
@@ -31,6 +36,11 @@ class SetState {
 
   /// Player IDs at positions 1..N (index 0 = position 1).
   final List<String> rotation;
+
+  /// 1-based lineup slot serving for our team until the next side-out.
+  final int serverPosition;
+  final bool firstServePending;
+  String get serverId => rotation[serverPosition - 1];
 
   /// Number of rotations since the start of the set.
   final int rotations;
@@ -55,6 +65,8 @@ class SetState {
     Score? score,
     Side? serving,
     List<String>? rotation,
+    int? serverPosition,
+    bool? firstServePending,
     int? rotations,
     int? substitutions,
     bool rallyInProgress = false,
@@ -66,6 +78,8 @@ class SetState {
     score: score ?? this.score,
     serving: serving ?? this.serving,
     rotation: rotation ?? this.rotation,
+    serverPosition: serverPosition ?? this.serverPosition,
+    firstServePending: firstServePending ?? this.firstServePending,
     rotations: rotations ?? this.rotations,
     substitutions: substitutions ?? this.substitutions,
     rallyInProgress: rallyInProgress,
@@ -85,6 +99,12 @@ class SetState {
           : Score(score.us, score.them + 1),
       serving: winner,
       rotation: sideOut ? rotateClockwise(rotation) : rotation,
+      serverPosition: sideOut
+          ? firstServePending
+                ? (serverPosition == 1 ? rotation.length : serverPosition - 1)
+                : 1
+          : serverPosition,
+      firstServePending: sideOut ? false : firstServePending,
       rotations: sideOut ? rotations + 1 : rotations,
       liberoExchangeAvailable: true,
     );

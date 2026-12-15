@@ -24,6 +24,7 @@ class _SetupScreenState extends State<SetupScreen> {
   MatchSettings _settings = const MatchSettings();
   List<String?> _lineup = List.filled(6, null);
   Side _firstServer = Side.us;
+  int _firstServerPosition = 1;
   String? _teamId;
   bool _isHome = true;
   bool _initialized = false;
@@ -38,7 +39,9 @@ class _SetupScreenState extends State<SetupScreen> {
     final match = widget.match;
     return match == null
         ? candidates
-        : candidates.where((p) => !store.isPlayerDisqualified(match, p.id)).toList();
+        : candidates
+              .where((p) => !store.isPlayerDisqualified(match, p.id))
+              .toList();
   }
 
   @override
@@ -52,11 +55,15 @@ class _SetupScreenState extends State<SetupScreen> {
       _teamId = m.teamId;
       final allowed = _candidates.map((p) => p.id).toSet();
       _settings = m.settings;
-      _lineup = [for (final id in m.currentSet.startingLineup) allowed.contains(id) ? id : null];
+      _lineup = [
+        for (final id in m.currentSet.startingLineup)
+          allowed.contains(id) ? id : null,
+      ];
       _firstServer = m.currentSet.firstServer.other;
     } else {
       final lastTeam = store.matches.map((m) => m.teamId).firstOrNull;
-      _teamId = store.club.teamById(lastTeam)?.id ?? store.club.teams.firstOrNull?.id;
+      _teamId =
+          store.club.teamById(lastTeam)?.id ?? store.club.teams.firstOrNull?.id;
       _settings = store.defaultSettings;
       _lineup = _defaultLineup(_settings.playersOnCourt);
     }
@@ -76,6 +83,7 @@ class _SetupScreenState extends State<SetupScreen> {
     setState(() {
       if (s.playersOnCourt != _settings.playersOnCourt) {
         _lineup = _defaultLineup(s.playersOnCourt);
+        _firstServerPosition = 1;
       }
       _settings = s;
     });
@@ -91,7 +99,8 @@ class _SetupScreenState extends State<SetupScreen> {
     final team = _team;
     if (team == null) return;
     if (_lineup.contains(null)) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(S.lineupIncomplete)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(S.lineupIncomplete)));
       return;
     }
     final lineup = _lineup.whereType<String>().toList();
@@ -105,12 +114,19 @@ class _SetupScreenState extends State<SetupScreen> {
         settings: _settings,
         lineup: lineup,
         firstServer: _firstServer,
+        firstServerPosition: _firstServerPosition,
         isHome: _isHome,
       );
-      Navigator.of(context)
-          .pushReplacement(MaterialPageRoute(builder: (_) => LiveMatchScreen(matchId: match.id)));
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => LiveMatchScreen(matchId: match.id)),
+      );
     } else {
-      store.startNextSet(m, lineup: lineup, firstServer: _firstServer);
+      store.startNextSet(
+        m,
+        lineup: lineup,
+        firstServer: _firstServer,
+        firstServerPosition: _firstServerPosition,
+      );
       Navigator.of(context).pop();
     }
   }
@@ -175,17 +191,22 @@ class _SetupScreenState extends State<SetupScreen> {
     final store = StoreScope.of(context);
     final club = store.club;
     final team = club.teamById(_teamId);
-    final candidates = team == null ? const <Player>[] : store.candidatesFor(team);
+    final candidates = team == null
+        ? const <Player>[]
+        : store.candidatesFor(team);
     final text = Theme.of(context).textTheme;
     final m = widget.match;
     final setNumber = m == null ? 1 : m.sets.length + 1;
     final playerCount = candidates.length;
-    final enoughPlayers = team != null && playerCount >= _settings.playersOnCourt;
+    final enoughPlayers =
+        team != null && playerCount >= _settings.playersOnCourt;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          m == null ? S.newMatch : S.setSetupTitle(setNumber, m.pointsToWinForSet(setNumber)),
+          m == null
+              ? S.newMatch
+              : S.setSetupTitle(setNumber, m.pointsToWinForSet(setNumber)),
         ),
       ),
       body: ListView(
@@ -193,12 +214,18 @@ class _SetupScreenState extends State<SetupScreen> {
         children: [
           if (m == null) ...[
             if (club.teams.isEmpty)
-              Text(S.needTeam, style: TextStyle(color: Theme.of(context).colorScheme.error))
+              Text(
+                S.needTeam,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              )
             else
               DropdownButtonFormField<String>(
                 initialValue: _teamId,
                 isExpanded: true,
-                decoration: InputDecoration(labelText: S.team, border: const OutlineInputBorder()),
+                decoration: InputDecoration(
+                  labelText: S.team,
+                  border: const OutlineInputBorder(),
+                ),
                 items: [
                   for (final t in club.teams)
                     DropdownMenuItem(
@@ -206,7 +233,8 @@ class _SetupScreenState extends State<SetupScreen> {
                       child: Text(
                         [
                           t.name,
-                          if (club.categoryById(t.categoryId) case final c?) c.name,
+                          if (club.categoryById(t.categoryId) case final c?)
+                            c.name,
                         ].join(' · '),
                       ),
                     ),
@@ -237,7 +265,10 @@ class _SetupScreenState extends State<SetupScreen> {
             const SizedBox(height: 16),
             _rules(context),
           ] else
-            Text(StoreScope.read(context).matchTitle(m), style: text.titleLarge),
+            Text(
+              StoreScope.read(context).matchTitle(m),
+              style: text.titleLarge,
+            ),
           const SizedBox(height: 20),
           if (team == null)
             const SizedBox.shrink()
@@ -261,21 +292,58 @@ class _SetupScreenState extends State<SetupScreen> {
           const SizedBox(height: 8),
           SegmentedButton<Side>(
             segments: [
-              ButtonSegment(value: Side.us, label: Text(team?.name ?? S.defaultTeamName)),
+              ButtonSegment(
+                value: Side.us,
+                label: Text(team?.name ?? S.defaultTeamName),
+              ),
               ButtonSegment(
                 value: Side.them,
                 label: Text(
                   m?.opponent ??
-                      (_opponent.text.trim().isEmpty ? S.opponentDefault : _opponent.text.trim()),
+                      (_opponent.text.trim().isEmpty
+                          ? S.opponentDefault
+                          : _opponent.text.trim()),
                 ),
               ),
             ],
             selected: {_firstServer},
             onSelectionChanged: (v) => setState(() => _firstServer = v.first),
           ),
+          if (_settings.playersOnCourt != 6) ...[
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              initialValue: CourtDiagram.zonesFor(
+                _settings.playersOnCourt,
+              )[_firstServerPosition - 1],
+              decoration: InputDecoration(
+                labelText: S.firstServingPosition,
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                for (final position in CourtDiagram.zonesFor(
+                  _settings.playersOnCourt,
+                ))
+                  DropdownMenuItem(
+                    value: position,
+                    child: Text(_servingPositionLabel(position, club)),
+                  ),
+              ],
+              onChanged: (position) {
+                if (position == null) return;
+                setState(() {
+                  _firstServerPosition =
+                      CourtDiagram.zonesFor(_settings.playersOnCourt)
+                          .indexOf(position) +
+                      1;
+                });
+              },
+            ),
+          ],
           const SizedBox(height: 24),
           FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(56),
+            ),
             onPressed: enoughPlayers ? _start : null,
             child: Text(
               m == null ? S.startMatch : S.startSet,
@@ -285,6 +353,15 @@ class _SetupScreenState extends State<SetupScreen> {
         ],
       ),
     );
+  }
+
+  String _servingPositionLabel(int position, Club club) {
+    final slot = CourtDiagram.slotForZone(_settings.playersOnCourt, position)!;
+    final id = _lineup[slot - 1];
+    final player = id == null ? null : club.playerById(id);
+    return player == null
+        ? S.positionName(position)
+        : '${S.positionName(position)} · ${player.name} (#${player.number})';
   }
 }
 

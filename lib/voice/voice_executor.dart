@@ -40,7 +40,8 @@ class VoiceOutcome {
 
   /// Not recorded yet: [followUp] says what to ask; [message] is shown if
   /// the user dismisses it.
-  const VoiceOutcome.ask(this.message, VoiceFollowUp this.followUp) : ok = false;
+  const VoiceOutcome.ask(this.message, VoiceFollowUp this.followUp)
+    : ok = false;
 
   final bool ok;
   final String message;
@@ -54,7 +55,11 @@ Set<int> _soundAlikeNumbers(int n) => {
 };
 
 /// Applies [command] to the live match with the same rules as the buttons.
-VoiceOutcome runVoiceCommand(AppStore store, VolleyMatch m, VoiceCommand command) {
+VoiceOutcome runVoiceCommand(
+  AppStore store,
+  VolleyMatch m,
+  VoiceCommand command,
+) {
   final club = store.club;
   final st = store.stateOf(m);
 
@@ -70,19 +75,31 @@ VoiceOutcome runVoiceCommand(AppStore store, VolleyMatch m, VoiceCommand command
   }
 
   VoiceOutcome recorded() => VoiceOutcome.done(
-    describeEvent(m.events.last, club, teamName: store.teamName(m), opponent: m.opponent),
+    describeEvent(
+      m.events.last,
+      club,
+      teamName: store.teamName(m),
+      opponent: m.opponent,
+    ),
   );
-  VoiceOutcome ask(VoiceFollowUp f) => VoiceOutcome.ask(S.voiceNotRecorded(command.heard), f);
-  VoiceOutcome notUnderstood() => VoiceOutcome.failed(S.voiceNotUnderstood(command.heard));
+  VoiceOutcome ask(VoiceFollowUp f) =>
+      VoiceOutcome.ask(S.voiceNotRecorded(command.heard), f);
+  VoiceOutcome notUnderstood() =>
+      VoiceOutcome.failed(S.voiceNotUnderstood(command.heard));
 
   if (!store.canRecord(m)) return VoiceOutcome.failed(S.voiceSetClosed);
   // Once the set is won only undo, swap and "end set" are left, as with the buttons.
-  final rally = command is! UndoCommand && command is! EndSetCommand && command is! SwapCommand;
-  if (rally && !store.canRecordRally(m)) return VoiceOutcome.failed(S.voiceSetClosed);
+  final rally =
+      command is! UndoCommand &&
+      command is! EndSetCommand &&
+      command is! SwapCommand;
+  if (rally && !store.canRecordRally(m))
+    return VoiceOutcome.failed(S.voiceSetClosed);
 
   switch (command) {
     case ReceptionCommand(:final player, :final rating):
-      if (!st.canRecordReception) return VoiceOutcome.failed(S.voiceNoReceptionNow);
+      if (!st.canRecordReception)
+        return VoiceOutcome.failed(S.voiceNoReceptionNow);
       final p = onCourt(player);
       if (p == null || rating == null) return ask(PickReception(p?.id));
       store.recordReception(m, p.id, rating);
@@ -95,17 +112,22 @@ VoiceOutcome runVoiceCommand(AppStore store, VolleyMatch m, VoiceCommand command
     case PointCommand(:final point, :final players, :final opponent):
       final usServe = st.serving == Side.us;
       final type = switch (point) {
-        VoicePoint.kill => opponent ? PointType.oppAttackKill : PointType.attackKill,
-        VoicePoint.block => opponent ? PointType.oppBlockPoint : PointType.blockPoint,
-        VoicePoint.fault => opponent ? PointType.oppOtherError : PointType.otherError,
+        VoicePoint.kill =>
+          opponent ? PointType.oppAttackKill : PointType.attackKill,
+        VoicePoint.block =>
+          opponent ? PointType.oppBlockPoint : PointType.blockPoint,
+        VoicePoint.fault =>
+          opponent ? PointType.oppOtherError : PointType.otherError,
         VoicePoint.error =>
           opponent
               ? PointType.oppAttackError
               : st.canRecordReception
               ? PointType.receptionError
               : PointType.attackError,
-        VoicePoint.ace => usServe ? PointType.serviceAce : PointType.oppServiceAce,
-        VoicePoint.serveError => usServe ? PointType.serviceError : PointType.oppServiceError,
+        VoicePoint.ace =>
+          usServe ? PointType.serviceAce : PointType.oppServiceAce,
+        VoicePoint.serveError =>
+          usServe ? PointType.serviceError : PointType.oppServiceError,
         VoicePoint.blockOut => PointType.blockOut,
       };
       if (type == PointType.receptionError) {
@@ -119,22 +141,31 @@ VoiceOutcome runVoiceCommand(AppStore store, VolleyMatch m, VoiceCommand command
         case PlayerPick.none:
           store.recordPoint(m, type);
         case PlayerPick.server:
-          store.recordPoint(m, type, playerIds: [st.rotation.first]);
+          store.recordPoint(m, type, playerIds: [st.serverId]);
         case PlayerPick.single || PlayerPick.multi:
           if (found.isEmpty ||
               found.contains(null) ||
               (type.pick == PlayerPick.single && found.length > 1)) {
             return ask(PickPlayers(type));
           }
-          store.recordPoint(m, type, playerIds: {for (final p in found) p!.id}.toList());
+          store.recordPoint(
+            m,
+            type,
+            playerIds: {for (final p in found) p!.id}.toList(),
+          );
       }
       return recorded();
     case SubstitutionCommand(:final playerOut, :final playerIn):
       if (!store.canSubstitute(m)) {
-        return VoiceOutcome.failed(st.rallyInProgress ? S.subDuringRally : S.subLimitReached);
+        return VoiceOutcome.failed(
+          st.rallyInProgress ? S.subDuringRally : S.subLimitReached,
+        );
       }
       final out = onCourt(playerOut);
-      final into = store.benchFor(m).where((p) => p.number == playerIn).firstOrNull;
+      final into = store
+          .benchFor(m)
+          .where((p) => p.number == playerIn)
+          .firstOrNull;
       if (out == null || into == null) return ask(const PickSubstitution());
       store.substitute(m, outId: out.id, inId: into.id);
       return recorded();
@@ -150,12 +181,22 @@ VoiceOutcome runVoiceCommand(AppStore store, VolleyMatch m, VoiceCommand command
       return VoiceOutcome.done(
         e == null
             ? S.setReopened
-            : S.undone(describeEvent(e, club, teamName: store.teamName(m), opponent: m.opponent)),
+            : S.undone(
+                describeEvent(
+                  e,
+                  club,
+                  teamName: store.teamName(m),
+                  opponent: m.opponent,
+                ),
+              ),
       );
     case EndSetCommand():
-      if (store.currentSetWinner(m) == null) return VoiceOutcome.failed(S.voiceSetNotWon);
+      if (store.currentSetWinner(m) == null)
+        return VoiceOutcome.failed(S.voiceSetNotWon);
       store.endSet(m);
-      return VoiceOutcome.done(S.setOver(m.currentSet.number, st.score.us, st.score.them));
+      return VoiceOutcome.done(
+        S.setOver(m.currentSet.number, st.score.us, st.score.them),
+      );
     case UnknownCommand():
       return notUnderstood();
   }

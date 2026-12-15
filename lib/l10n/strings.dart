@@ -550,6 +550,8 @@ class S {
       _t('Currently at $position', 'Ahora en $position');
   static String get rotate => _t('Rotate', 'Rotar');
   static String get firstServe => _t('First serve', 'Primer saque');
+  static String get firstServingPosition =>
+      _t('First serving position', 'Posición del primer saque');
   static String get startMatch => _t('Start match', 'Empezar partido');
   static String get startSet => _t('Start set', 'Empezar set');
   static String setSetupTitle(int n, int points) =>

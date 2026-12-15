@@ -6,12 +6,14 @@ import 'package:volleyball_stats/models/match_event.dart';
 
 const lineup = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
 
-SetState start(Side firstServer) => SetState.initial(SetInfo(
-      number: 1,
-      startingLineup: lineup,
-      firstServer: firstServer,
-      pointsToWin: 25,
-    ));
+SetState start(Side firstServer) => SetState.initial(
+  SetInfo(
+    number: 1,
+    startingLineup: lineup,
+    firstServer: firstServer,
+    pointsToWin: 25,
+  ),
+);
 
 void main() {
   test('clockwise rotation moves P2 to P1 and P1 to P6', () {
@@ -51,6 +53,49 @@ void main() {
     expect(s.rotationNumber, 1);
   });
 
+  test('custom first server is tracked until our next side-out', () {
+    final set = SetInfo(
+      number: 1,
+      startingLineup: ['p1', 'p2', 'p3', 'p4'],
+      firstServer: Side.us,
+      firstServerPosition: 4,
+      pointsToWin: 25,
+    );
+    final restored = SetInfo.fromJson(set.toJson());
+    var s = SetState.initial(restored);
+
+    expect(s.serverId, 'p4');
+    s = s.applyPoint(Side.us);
+    expect(s.serverId, 'p4');
+    s = s.applyPoint(Side.them).applyPoint(Side.us);
+
+    expect(s.rotation, ['p2', 'p3', 'p4', 'p1']);
+    expect(s.serverPosition, 1);
+    expect(s.serverId, 'p2');
+  });
+
+  test('selected server is preserved when the opponent serves first', () {
+    final set = SetInfo(
+      number: 1,
+      startingLineup: ['p1', 'p2', 'p3', 'p4'],
+      firstServer: Side.them,
+      firstServerPosition: 4,
+      pointsToWin: 25,
+    );
+    var s = SetState.initial(set);
+
+    expect(s.firstServePending, isTrue);
+    s = s.applyPoint(Side.us);
+    expect(s.rotation, ['p2', 'p3', 'p4', 'p1']);
+    expect(s.serverPosition, 3);
+    expect(s.serverId, 'p4');
+
+    s = s.applyPoint(Side.them).applyPoint(Side.us);
+    expect(s.serverPosition, 1);
+    expect(s.serverId, 'p3');
+    expect(s.firstServePending, isFalse);
+  });
+
   test('set requires target score and a two-point lead', () {
     expect(setWinner(const Score(25, 23), 25), Side.us);
     expect(setWinner(const Score(25, 24), 25), isNull);
@@ -62,11 +107,12 @@ void main() {
 
   test('deciding set is played to 15', () {
     final m = VolleyMatch(
-        id: 'm',
-        teamId: 't',
-        opponent: 'X',
-        settings: const MatchSettings(),
-        createdAt: DateTime(2026));
+      id: 'm',
+      teamId: 't',
+      opponent: 'X',
+      settings: const MatchSettings(),
+      createdAt: DateTime(2026),
+    );
     expect(m.pointsToWinForSet(4), 25);
     expect(m.pointsToWinForSet(5), 15);
   });

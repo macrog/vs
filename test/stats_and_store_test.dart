@@ -13,6 +13,7 @@ import 'package:volleyball_stats/ui/theme.dart';
 
 Future<(AppStore, VolleyMatch)> newMatch({
   Side firstServer = Side.them,
+  int firstServerPosition = 1,
   MatchSettings settings = const MatchSettings(),
   int bench = 0,
 }) async {
@@ -31,6 +32,7 @@ Future<(AppStore, VolleyMatch)> newMatch({
     settings: settings,
     lineup: ids.take(settings.playersOnCourt).toList(),
     firstServer: firstServer,
+    firstServerPosition: firstServerPosition,
   );
   return (store, m);
 }
@@ -838,6 +840,47 @@ void main() {
     expect(report.player(after.rotation.first).serves, 1);
     expect(report.player(st.rotation[4]).reception.perfectPct, 100);
   });
+
+  test(
+    'nonstandard first server is marked and credited to the selected player',
+    () async {
+      final (store, match) = await newMatch(
+        firstServer: Side.us,
+        firstServerPosition: 4,
+        settings: const MatchSettings(playersOnCourt: 4),
+      );
+      final state = store.stateOf(match);
+
+      expect(state.serverPosition, 4);
+      expect(state.serverId, state.rotation[3]);
+      store.recordPoint(match, PointType.serviceAce);
+
+      final report = computeStats([match]);
+      expect(report.player(state.serverId).aces, 1);
+      expect(report.player(state.serverId).serves, 1);
+    },
+  );
+
+  test(
+    'selected server is credited after the opponent starts serving',
+    () async {
+      final (store, match) = await newMatch(
+        firstServer: Side.them,
+        firstServerPosition: 4,
+        settings: const MatchSettings(playersOnCourt: 4),
+      );
+      store.recordPoint(match, PointType.unknownWon);
+      final state = store.stateOf(match);
+
+      expect(state.serverPosition, 3);
+      expect(state.serverId, match.currentSet.startingLineup[3]);
+      store.recordPoint(match, PointType.serviceAce);
+
+      final report = computeStats([match]);
+      expect(report.player(state.serverId).aces, 1);
+      expect(report.player(state.serverId).serves, 1);
+    },
+  );
 
   test(
     'block point credits every blocker but counts once for the team',
