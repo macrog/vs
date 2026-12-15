@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.6+7] - 2026-12-15
+
+### Added
+- allow a user to select service in games other then standard 6 players (#13)
+
 ## [1.0.5+6] - 2026-12-01
 
 ### Added
