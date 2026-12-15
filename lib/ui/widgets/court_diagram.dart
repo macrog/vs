@@ -11,6 +11,7 @@ class CourtDiagram extends StatelessWidget {
     required this.lineup,
     required this.club,
     this.serverMarker = false,
+    this.serverPosition = 1,
     this.onTapPosition,
     this.onLongPressPosition,
   });
@@ -21,6 +22,9 @@ class CourtDiagram extends StatelessWidget {
 
   /// Marks position 1 as the current server.
   final bool serverMarker;
+
+  /// 1-based lineup slot of the server.
+  final int serverPosition;
 
   /// Callbacks receive the 1-based index in [lineup], not the court zone.
   final ValueChanged<int>? onTapPosition;
@@ -67,58 +71,64 @@ class CourtDiagram extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 560),
         child: AspectRatio(
           aspectRatio: 1.25,
-          child: LayoutBuilder(builder: (context, c) {
-            final w = c.maxWidth;
-            final h = c.maxHeight;
-            // Front zone is 3 m of the 9 m half court.
-            final attackY = _netHeight + (h - _netHeight) / 3;
-            final frontY = (_netHeight + attackY) / 2;
-            final backY = attackY + (h - attackY) / 2;
-            final diameter = (w / 7).clamp(44.0, 68.0);
+          child: LayoutBuilder(
+            builder: (context, c) {
+              final w = c.maxWidth;
+              final h = c.maxHeight;
+              // Front zone is 3 m of the 9 m half court.
+              final attackY = _netHeight + (h - _netHeight) / 3;
+              final frontY = (_netHeight + attackY) / 2;
+              final backY = attackY + (h - attackY) / 2;
+              final diameter = (w / 7).clamp(44.0, 68.0);
 
-            List<Widget> place(List<int> row, double centerY) {
-              if (row.isEmpty) return const [];
-              final slot = w / row.length;
-              final width = slot.clamp(0.0, 120.0);
-              final height = diameter + 24;
-              return [
-                for (final (i, pos) in row.indexed)
-                  Positioned(
-                    left: slot * (i + 0.5) - width / 2,
-                    top: centerY - height / 2,
-                    width: width,
-                    height: height,
-                    child: _player(context, pos, diameter),
-                  ),
-              ];
-            }
+              List<Widget> place(List<int> row, double centerY) {
+                if (row.isEmpty) return const [];
+                final slot = w / row.length;
+                final width = slot.clamp(0.0, 120.0);
+                final height = diameter + 24;
+                return [
+                  for (final (i, pos) in row.indexed)
+                    Positioned(
+                      left: slot * (i + 0.5) - width / 2,
+                      top: centerY - height / 2,
+                      width: width,
+                      height: height,
+                      child: _player(context, pos, diameter),
+                    ),
+                ];
+              }
 
-            return ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _CourtPainter(
-                        netHeight: _netHeight,
-                        attackY: attackY,
-                        colors: colors,
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: _CourtPainter(
+                          netHeight: _netHeight,
+                          attackY: attackY,
+                          colors: colors,
+                        ),
                       ),
                     ),
-                  ),
-                  Positioned(
-                    right: 10,
-                    top: attackY + 3,
-                    child: Text(S.threeMeters,
+                    Positioned(
+                      right: 10,
+                      top: attackY + 3,
+                      child: Text(
+                        S.threeMeters,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: colors.courtLine, fontWeight: FontWeight.bold)),
-                  ),
-                  ...place(rows.first, frontY),
-                  ...place(rows.last, backY),
-                ],
-              ),
-            );
-          }),
+                          color: colors.courtLine,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    ...place(rows.first, frontY),
+                    ...place(rows.last, backY),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -130,7 +140,7 @@ class CourtDiagram extends StatelessWidget {
     final slot = slotForZone(lineup.length, pos)!;
     final id = lineup[slot - 1];
     final player = id == null ? null : club.playerById(id);
-    final isServer = serverMarker && slot == 1;
+    final isServer = serverMarker && slot == serverPosition;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -148,20 +158,31 @@ class CourtDiagram extends StatelessWidget {
               ),
               child: InkWell(
                 customBorder: const CircleBorder(),
-                onTap: onTapPosition == null ? null : () => onTapPosition!(slot),
-                onLongPress:
-                    onLongPressPosition == null ? null : () => onLongPressPosition!(slot),
+                onTap: onTapPosition == null
+                    ? null
+                    : () => onTapPosition!(slot),
+                onLongPress: onLongPressPosition == null
+                    ? null
+                    : () => onLongPressPosition!(slot),
                 child: SizedBox.square(
                   dimension: d,
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(S.positionShort(pos),
-                          style: TextStyle(fontSize: 9, color: colors.discLabel)),
+                      Text(
+                        S.positionShort(pos),
+                        style: TextStyle(fontSize: 9, color: colors.discLabel),
+                      ),
                       player == null
-                          ? Icon(Icons.add, size: d * 0.4, color: colors.discLabel)
+                          ? Icon(
+                              Icons.add,
+                              size: d * 0.4,
+                              color: colors.discLabel,
+                            )
                           : Padding(
-                              padding: EdgeInsets.symmetric(horizontal: d * 0.12),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: d * 0.12,
+                              ),
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
@@ -184,7 +205,11 @@ class CourtDiagram extends StatelessWidget {
               Positioned(
                 right: -4,
                 top: -4,
-                child: Icon(Icons.sports_volleyball, size: 20, color: colors.discNumber),
+                child: Icon(
+                  Icons.sports_volleyball,
+                  size: 20,
+                  color: colors.discNumber,
+                ),
               ),
           ],
         ),
@@ -209,7 +234,11 @@ class CourtDiagram extends StatelessWidget {
 }
 
 class _CourtPainter extends CustomPainter {
-  const _CourtPainter({required this.netHeight, required this.attackY, required this.colors});
+  const _CourtPainter({
+    required this.netHeight,
+    required this.attackY,
+    required this.colors,
+  });
 
   final double netHeight;
   final double attackY;
@@ -231,7 +260,11 @@ class _CourtPainter extends CustomPainter {
       Rect.fromLTRB(inset, netHeight, size.width - inset, size.height - inset),
       line,
     );
-    canvas.drawLine(Offset(inset, attackY), Offset(size.width - inset, attackY), line);
+    canvas.drawLine(
+      Offset(inset, attackY),
+      Offset(size.width - inset, attackY),
+      line,
+    );
     canvas.drawRect(
       Rect.fromLTWH(0, 0, size.width, netHeight),
       Paint()..color = colors.net,
@@ -247,5 +280,7 @@ class _CourtPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CourtPainter old) =>
-      old.netHeight != netHeight || old.attackY != attackY || old.colors != colors;
+      old.netHeight != netHeight ||
+      old.attackY != attackY ||
+      old.colors != colors;
 }

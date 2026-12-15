@@ -8,10 +8,12 @@ class Score {
 
   Map<String, dynamic> toJson() => {'us': us, 'them': them};
 
-  factory Score.fromJson(Map<String, dynamic> j) => Score(j['us'] as int, j['them'] as int);
+  factory Score.fromJson(Map<String, dynamic> j) =>
+      Score(j['us'] as int, j['them'] as int);
 
   @override
-  bool operator ==(Object other) => other is Score && other.us == us && other.them == them;
+  bool operator ==(Object other) =>
+      other is Score && other.us == us && other.them == them;
 
   @override
   int get hashCode => Object.hash(us, them);
@@ -30,6 +32,7 @@ class MatchEvent {
     required this.kind,
     required this.rotation,
     required this.servingBefore,
+    this.serverPosition = 1,
     required this.scoreBefore,
     required this.scoreAfter,
     required this.timestamp,
@@ -63,6 +66,9 @@ class MatchEvent {
   /// Player IDs at positions 1..6 (index 0 = position 1) before the event.
   final List<String> rotation;
   final Side servingBefore;
+
+  /// 1-based lineup slot of our server before this event.
+  final int serverPosition;
   final Score scoreBefore;
   final Score scoreAfter;
   final DateTime timestamp;
@@ -71,14 +77,16 @@ class MatchEvent {
   bool get isRallyPoint => isPoint && kind != EventKind.card;
 
   /// The player serving for my team when this event happened, if any.
-  String? get serverId => servingBefore == Side.us ? rotation.first : null;
+  String? get serverId =>
+      servingBefore == Side.us ? rotation[serverPosition - 1] : null;
 
   /// Named on the event, or the server of an unattributed ace / service error.
   bool involves(String playerId) =>
       playerIds.contains(playerId) ||
       (playerIds.isEmpty &&
           serverId == playerId &&
-          (pointType == PointType.serviceAce || pointType == PointType.serviceError));
+          (pointType == PointType.serviceAce ||
+              pointType == PointType.serviceError));
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -97,6 +105,7 @@ class MatchEvent {
     'receptionRating': receptionRating,
     'rotation': rotation,
     'servingBefore': servingBefore.name,
+    'serverPosition': serverPosition,
     'scoreBefore': scoreBefore.toJson(),
     'scoreAfter': scoreAfter.toJson(),
     'timestamp': timestamp.toIso8601String(),
@@ -107,11 +116,21 @@ class MatchEvent {
     matchId: j['matchId'] as String,
     setNumber: j['setNumber'] as int,
     kind: EventKind.values.byName(j['kind'] as String),
-    pointWinner: j['pointWinner'] == null ? null : Side.values.byName(j['pointWinner'] as String),
-    pointType: j['pointType'] == null ? null : PointType.values.byName(j['pointType'] as String),
-    timeoutSide: j['timeoutSide'] == null ? null : Side.values.byName(j['timeoutSide'] as String),
-    cardType: j['cardType'] == null ? null : CardType.values.byName(j['cardType'] as String),
-    cardSide: j['cardSide'] == null ? null : Side.values.byName(j['cardSide'] as String),
+    pointWinner: j['pointWinner'] == null
+        ? null
+        : Side.values.byName(j['pointWinner'] as String),
+    pointType: j['pointType'] == null
+        ? null
+        : PointType.values.byName(j['pointType'] as String),
+    timeoutSide: j['timeoutSide'] == null
+        ? null
+        : Side.values.byName(j['timeoutSide'] as String),
+    cardType: j['cardType'] == null
+        ? null
+        : CardType.values.byName(j['cardType'] as String),
+    cardSide: j['cardSide'] == null
+        ? null
+        : Side.values.byName(j['cardSide'] as String),
     cardIsPlayer: j['cardIsPlayer'] as bool? ?? false,
     disciplinarySubstitution: j['disciplinarySubstitution'] as bool? ?? false,
     disciplinaryCardEventId: j['disciplinaryCardEventId'] as String?,
@@ -119,6 +138,7 @@ class MatchEvent {
     receptionRating: j['receptionRating'] as int?,
     rotation: List<String>.unmodifiable(j['rotation'] as List),
     servingBefore: Side.values.byName(j['servingBefore'] as String),
+    serverPosition: j['serverPosition'] as int? ?? 1,
     scoreBefore: Score.fromJson(j['scoreBefore'] as Map<String, dynamic>),
     scoreAfter: Score.fromJson(j['scoreAfter'] as Map<String, dynamic>),
     timestamp: DateTime.parse(j['timestamp'] as String),

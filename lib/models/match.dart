@@ -65,6 +65,7 @@ class SetInfo {
     required this.startingLineup,
     required this.firstServer,
     required this.pointsToWin,
+    this.firstServerPosition = 1,
     this.completed = false,
     this.endedAt,
   });
@@ -74,6 +75,9 @@ class SetInfo {
   /// Player IDs at positions 1..6 (index 0 = position 1).
   final List<String> startingLineup;
   final Side firstServer;
+
+  /// 1-based lineup slot of the first server for our team.
+  final int firstServerPosition;
   final int pointsToWin;
   bool completed;
 
@@ -84,6 +88,7 @@ class SetInfo {
     'number': number,
     'startingLineup': startingLineup,
     'firstServer': firstServer.name,
+    'firstServerPosition': firstServerPosition,
     'pointsToWin': pointsToWin,
     'completed': completed,
     'endedAt': endedAt?.toIso8601String(),
@@ -93,6 +98,7 @@ class SetInfo {
     number: j['number'] as int,
     startingLineup: List<String>.unmodifiable(j['startingLineup'] as List),
     firstServer: Side.values.byName(j['firstServer'] as String),
+    firstServerPosition: j['firstServerPosition'] as int? ?? 1,
     pointsToWin: j['pointsToWin'] as int,
     completed: j['completed'] as bool,
     endedAt: j['endedAt'] == null

@@ -90,7 +90,7 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
       case PlayerPick.none:
         break;
       case PlayerPick.server:
-        players = [st.rotation.first];
+        players = [st.serverId];
       case PlayerPick.single:
       case PlayerPick.multi:
         final picked = await showPlayerPicker(
@@ -678,6 +678,7 @@ class _LiveMatchScreenState extends State<LiveMatchScreen> {
       lineup: st.rotation,
       club: store.club,
       serverMarker: st.serving == Side.us,
+      serverPosition: st.serverPosition,
       onTapPosition: store.canRecordRally(m) ? _playerAction : null,
       onLongPressPosition: store.canRecord(m) ? _swapFrom : null,
     );
